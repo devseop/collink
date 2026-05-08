@@ -37,6 +37,7 @@ export function useOverlayFiles({
 }: UseOverlayFilesOptions) {
   const backgroundInputRef = useRef<HTMLInputElement>(null);
   const overlayInputRef = useRef<HTMLInputElement>(null);
+  const overlayCameraInputRef = useRef<HTMLInputElement>(null);
 
   const handleBackgroundChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -114,12 +115,19 @@ export function useOverlayFiles({
     overlayInputRef.current?.click();
   }, [maxOverlays, overlayCount]);
 
+  const triggerOverlayCameraSelect = useCallback(() => {
+    if (overlayCount >= maxOverlays) return;
+    overlayCameraInputRef.current?.click();
+  }, [maxOverlays, overlayCount]);
+
   return {
     backgroundInputRef,
     overlayInputRef,
+    overlayCameraInputRef,
     handleBackgroundChange,
     handleOverlayChange,
     triggerBackgroundSelect,
     triggerOverlaySelect,
+    triggerOverlayCameraSelect,
   };
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { computeBaseDimensions, IMAGE_SCALE_PERCENT_MIN } from '../../utils/overlayMath';
+import { DEFAULT_IMAGE_SIZE, computeBaseDimensions, IMAGE_SCALE_PERCENT_MIN } from '../../utils/overlayMath';
 import { safeRandomUUID } from '../../utils/random';
-import type { Overlay, TextOverlay } from '../../types/overlay';
+import type { ImageOverlay, Overlay, TextOverlay } from '../../types/overlay';
 import { useOverlayDrag } from './useOverlayDrag';
 import { useOverlayFiles } from './useOverlayFiles';
 
@@ -16,6 +16,19 @@ type UseOverlayEditorOptions = {
 };
 
 const DEFAULT_MAX_OVERLAYS = 5;
+
+const loadOverlayImageDimensions = (imageUrl: string) =>
+  new Promise<{ baseWidth: number; baseHeight: number }>((resolve) => {
+    const imageElement = new Image();
+    imageElement.crossOrigin = 'anonymous';
+    imageElement.onload = () => {
+      resolve(computeBaseDimensions(imageElement.naturalWidth, imageElement.naturalHeight));
+    };
+    imageElement.onerror = () => {
+      resolve({ baseWidth: DEFAULT_IMAGE_SIZE, baseHeight: DEFAULT_IMAGE_SIZE });
+    };
+    imageElement.src = imageUrl;
+  });
 
 const overlaysEqual = (left: Overlay[], right: Overlay[]) => {
   if (left.length !== right.length) return false;
@@ -110,10 +123,12 @@ export function useOverlayEditor(options: UseOverlayEditorOptions = {}) {
   const {
     backgroundInputRef,
     overlayInputRef,
+    overlayCameraInputRef,
     handleBackgroundChange,
     handleOverlayChange,
     triggerBackgroundSelect,
     triggerOverlaySelect,
+    triggerOverlayCameraSelect,
   } = useOverlayFiles({
     maxOverlays,
     setPreviewImage,
@@ -147,6 +162,30 @@ export function useOverlayEditor(options: UseOverlayEditorOptions = {}) {
       return [...prev, newOverlay];
     });
   }, []);
+
+  const addImageOverlayFromUrl = useCallback(
+    async (imageUrl: string) => {
+      if (overlayCount >= maxOverlays) return;
+      const { baseWidth, baseHeight } = await loadOverlayImageDimensions(imageUrl);
+      setOverlays((prev) => {
+        if (prev.length >= maxOverlays) return prev;
+        const newOverlay: ImageOverlay = {
+          id: safeRandomUUID(),
+          type: 'image',
+          image: imageUrl,
+          x: 120 + prev.length * 30,
+          y: 120 + prev.length * 30,
+          rotation: 0,
+          baseWidth,
+          baseHeight,
+          scalePercent: 100,
+        };
+        setLastAddedImageOverlayId(newOverlay.id);
+        return [...prev, newOverlay];
+      });
+    },
+    [maxOverlays, overlayCount]
+  );
 
   const updateTextOverlay = useCallback((overlayId: string, text: string) => {
     setOverlays((prev) =>
@@ -195,6 +234,13 @@ export function useOverlayEditor(options: UseOverlayEditorOptions = {}) {
   const resetBackgroundImage = useCallback(() => {
     setPreviewImage(null);
     setBackgroundFile(null);
+  }, []);
+
+  const selectBackgroundImageUrl = useCallback((imageUrl: string) => {
+    setPreviewImage(imageUrl);
+    setBackgroundFile(null);
+    setBackgroundColor(null);
+    setIsBackgroundColored(false);
   }, []);
 
   const updateImageRotation = useCallback((overlayId: string, rotation: number) => {
@@ -318,9 +364,11 @@ export function useOverlayEditor(options: UseOverlayEditorOptions = {}) {
     maxOverlays,
     backgroundInputRef,
     overlayInputRef,
+    overlayCameraInputRef,
     handleBackgroundChange,
     handleOverlayChange,
     addTextOverlay,
+    addImageOverlayFromUrl,
     updateTextOverlay,
     removeOverlay,
     handleOverlayMouseDown,
@@ -328,6 +376,7 @@ export function useOverlayEditor(options: UseOverlayEditorOptions = {}) {
     draggingOverlayId,
     triggerBackgroundSelect,
     triggerOverlaySelect,
+    triggerOverlayCameraSelect,
     editingOverlayId,
     startEditingTextOverlay,
     finishEditingTextOverlay,
@@ -335,6 +384,7 @@ export function useOverlayEditor(options: UseOverlayEditorOptions = {}) {
     setIsBackgroundColored,
     resetBackgroundImage,
     setPreviewImage,
+    selectBackgroundImageUrl,
     updateImageRotation,
     updateImageScalePercent,
     updateTextStyle,

@@ -3,7 +3,6 @@ import NavigationButton from '../../../components/NavigationButton';
 import IconImage from '../../../assets/icons/ic_image_stroke.svg?react';
 import IconSticker from '../../../assets/icons/ic_sticker_stroke.svg?react';
 import IconText from '../../../assets/icons/ic_text_stroke.svg?react';
-import IconMotion from '../../../assets/icons/ic_motion_stroke.svg?react';
 
 type OverlayNavBarProps = {
   isOverlayFocused: boolean;
@@ -12,7 +11,6 @@ type OverlayNavBarProps = {
   onOpenBackgroundOptions: () => void;
   onTriggerOverlaySelect: () => void;
   onAddTextOverlay: () => void;
-  onOpenMotionOptions: () => void;
 };
 
 export default function OverlayNavBar({
@@ -22,7 +20,6 @@ export default function OverlayNavBar({
   onOpenBackgroundOptions,
   onTriggerOverlaySelect,
   onAddTextOverlay,
-  onOpenMotionOptions,
 }: OverlayNavBarProps) {
   if (isOverlayFocused || showBackgroundOptions || isEmptyState) return null;
 
@@ -40,10 +37,6 @@ export default function OverlayNavBar({
         <NavigationButton onClick={() => onAddTextOverlay()} aria-label="텍스트 추가">
           <IconText className="w-[21px] h-[21px] text-[#222222] mt-[2px]" aria-hidden />
           <span className="text-xs font-semibold text-[#222222] leading-none mt-[2px]">텍스트</span>
-        </NavigationButton>
-        <NavigationButton onClick={onOpenMotionOptions} aria-label="모션 추가">
-          <IconMotion className="w-6 h-6 text-[#222222]" aria-hidden />
-          <span className="text-xs font-semibold text-[#222222] leading-none">모션</span>
         </NavigationButton>
       </div>
     </div>

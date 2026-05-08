@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FONT_OPTIONS } from '../../../constants/fonts';
 import { DropIndicator, GridList, GridListItem, useDragAndDrop, type DragAndDropHooks } from 'react-aria-components';
 import { toastQueue } from '../../../components/AppToast';
+import BottomSheet from '../../../components/BottomSheet';
 import ColorPickerPanel from './ColorPickerPanel';
 
 import type { Overlay } from '../../../types/overlay';
@@ -84,9 +85,6 @@ export default function OverlayEditModal({
   const floatingPanelBottom = textModalBottom + textModalHeight + floatingPanelGap;
 
   const [isFontMenuOpen, setIsFontMenuOpen] = useState(false);
-  const [isImageMounted, setIsImageMounted] = useState(isImageModalOpen);
-  const [isImageVisible, setIsImageVisible] = useState(false);
-  const [renderImageOverlay, setRenderImageOverlay] = useState<(Overlay & { type: 'image' }) | null>(null);
   const selectedFontLabel =
     FONT_OPTIONS.find((option) => option.family === selectedTextOverlay?.fontFamily)?.label ??
     selectedTextOverlay?.fontFamily ??
@@ -144,63 +142,26 @@ export default function OverlayEditModal({
     setIsFontMenuOpen(false);
   }, [selectedTextOverlay, editingOverlayId]);
 
-  useEffect(() => {
-    if (selectedImageOverlay) {
-      setRenderImageOverlay(selectedImageOverlay);
-    }
-  }, [selectedImageOverlay]);
-
-  useEffect(() => {
-    if (isImageModalOpen) {
-      setIsImageMounted(true);
-      setIsImageVisible(false);
-      const id = window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => setIsImageVisible(true));
-      });
-      return () => window.cancelAnimationFrame(id);
-    }
-
-    setIsImageVisible(false);
-    const timeout = window.setTimeout(() => setIsImageMounted(false), 200);
-    return () => window.clearTimeout(timeout);
-  }, [isImageModalOpen]);
-
-  const shouldRenderImageModal = Boolean(isImageMounted && renderImageOverlay);
+  const shouldRenderImageModal = Boolean(isImageModalOpen && selectedImageOverlay);
 
   if (!shouldRenderImageModal && !shouldShowTextModal) return null;
 
   return (
     <>
-      {shouldRenderImageModal && renderImageOverlay && (
-        <div className="fixed inset-0 z-50">
-          <div
-            className={`absolute inset-0 bg-black/75 transition-opacity duration-200 ${
-              isImageVisible ? 'opacity-100' : 'opacity-0'
-            }`}
-            aria-hidden
-          />
-          <div
-            className={`relative z-10 h-full w-full rounded-t-2xl bg-white mt-8 overflow-y-auto overscroll-contain transition-transform duration-200 ${
-              isImageVisible ? 'translate-y-0' : 'translate-y-full'
-            }`}
-            onMouseDown={(event) => event.stopPropagation()}
-            onTouchStart={(event) => event.stopPropagation()}
-          >
+      {shouldRenderImageModal && (
+        <BottomSheet
+          isOpen={shouldRenderImageModal}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) {
+              handleClose();
+            }
+          }}
+          title="스티커 설정"
+          className="h-[calc(100dvh-32px)]"
+          contentClassName="px-5 pb-6"
+        >
             <div className="flex flex-col gap-5 mb-6">
-              <div className="flex items-center justify-between border-b border-[#d3d3d3] px-4 py-5">
-                <p className="text-lg font-semibold text-[#222222] leading-none text-left">스티커 설정</p>
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    handleClose();
-                  }}
-                  aria-label="닫기"
-                >
-                  <IconClose className="h-4 w-4 text-[#222222]" aria-hidden />
-                </button>
-              </div>
-              <div className="px-5 flex flex-col gap-4 pb-5">
+              <div className="flex flex-col gap-4 pb-5">
                 {imageOverlays.length > 0 && (
                   <GridList
                     aria-label="스티커 목록"
@@ -304,13 +265,12 @@ export default function OverlayEditModal({
                   toastQueue.add({ title: '스티커 정보가 저장되었습니다' }, { timeout: 2000 });
                 }}
                 disabled={!linkInputValue}
-                className={`w-calc(100% - 2rem) mx-5 py-4 rounded-lg transition-colors text-base font-semibold leading-none ${linkInputValue ? 'bg-[#B1FF8D] text-black' : 'bg-[#E5E5E5] text-[#B2B2B2] cursor-not-allowed'}`}
+                className={`w-full py-4 rounded-lg transition-colors text-base font-semibold leading-none ${linkInputValue ? 'bg-[#B1FF8D] text-black' : 'bg-[#E5E5E5] text-[#B2B2B2] cursor-not-allowed'}`}
               >
                 추가하기
               </button>
             </div>
-          </div>
-        </div>
+        </BottomSheet>
       )}
 
       {shouldShowTextModal && selectedTextOverlay && (

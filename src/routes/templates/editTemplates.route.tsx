@@ -19,6 +19,7 @@ import OverlayCanvas from './components/OverlayCanvas';
 import OverlayEditModal from './components/OverlayEditModal';
 import BackgroundOptionsModal from './components/BackgroundOptionsModal';
 import OverlayNavBar from './components/OverlayNavBar';
+import StickerPickerSheet from './components/StickerPickerSheet';
 import { useOverlaySelectionState } from '../../hooks/templates/useOverlaySelectionState';
 import { useGetTemplateById } from '../../hooks/templates/useGetTemplateById';
 import { mapOverlayToTemplateItem, mapTemplateToEditorState } from '../../utils/editorOverlayMapper';
@@ -184,8 +185,7 @@ const editTemplatesRoute = createRoute({
     const captureRef = useRef<HTMLDivElement | null>(null);
     const contentRef = useRef<HTMLDivElement | null>(null);
     const [showBackgroundOptions, setShowBackgroundOptions] = useState(false);
-    const [backgroundMode, setBackgroundMode] = useState<'image' | 'color'>('image');
-    const [backgroundOptionsSource, setBackgroundOptionsSource] = useState<'empty' | 'navbar' | null>(null);
+    const [, setBackgroundOptionsSource] = useState<'empty' | 'navbar' | null>(null);
     const initialAnimationType = useMemo<AnimationType>(
       () =>
         (committedSnapshot?.animationType as AnimationType | undefined) ??
@@ -200,6 +200,7 @@ const editTemplatesRoute = createRoute({
     const [isAnimationPreviewing, setIsAnimationPreviewing] = useState(false);
     const [viewportCenter, setViewportCenter] = useState({ x: 0, y: 0 });
     const [showMotionOptions, setShowMotionOptions] = useState(false);
+    const [showStickerPickerSheet, setShowStickerPickerSheet] = useState(false);
     const [isBackgroundLongPressing, setIsBackgroundLongPressing] = useState(false);
     const backgroundLongPressTimerRef = useRef<number | null>(null);
     const backgroundTouchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -258,9 +259,11 @@ const editTemplatesRoute = createRoute({
       // maxOverlays,
       backgroundInputRef,
       overlayInputRef,
+      overlayCameraInputRef,
       handleBackgroundChange,
       handleOverlayChange,
       addTextOverlay,
+      addImageOverlayFromUrl,
       updateTextOverlay,
       removeOverlay,
       handleOverlayMouseDown,
@@ -268,6 +271,7 @@ const editTemplatesRoute = createRoute({
       draggingOverlayId,
       triggerBackgroundSelect,
       triggerOverlaySelect,
+      triggerOverlayCameraSelect,
       editingOverlayId,
       startEditingTextOverlay,
       finishEditingTextOverlay,
@@ -276,6 +280,7 @@ const editTemplatesRoute = createRoute({
       setBackgroundColor,
       setIsBackgroundColored,
       resetBackgroundImage,
+      selectBackgroundImageUrl,
       updateImageRotation,
       updateTextStyle,
       updateImageScalePercent,
@@ -308,7 +313,6 @@ const editTemplatesRoute = createRoute({
     }, [persistDraftSnapshot]);
 
     const isEmptyState = !previewImage && !isBackgroundColored && overlays.length === 0;
-    const showBackgroundToggle = backgroundOptionsSource === 'navbar';
     const colorPickerValue = backgroundColor ?? '#FFFFFF';
     const imageOverlays = useMemo(
       () => overlays.filter((overlay): overlay is Overlay & { type: 'image' } => overlay.type === 'image'),
@@ -667,6 +671,20 @@ const editTemplatesRoute = createRoute({
       [resetBackgroundImage, setBackgroundColor, setIsBackgroundColored]
     );
 
+    const handleSelectTexture = useCallback(
+      (imageUrl: string) => {
+        selectBackgroundImageUrl(imageUrl);
+      },
+      [selectBackgroundImageUrl]
+    );
+
+    const handleSelectStickerAsset = useCallback(
+      (imageUrl: string) => {
+        void addImageOverlayFromUrl(imageUrl);
+      },
+      [addImageOverlayFromUrl]
+    );
+
     const handleRemoveOverlayElement = useCallback(
       (overlayId: string) => {
         removeOverlay(overlayId);
@@ -910,7 +928,6 @@ const editTemplatesRoute = createRoute({
                 onSelectImage={triggerBackgroundSelect}
                 onSelectColor={() => {
                   setBackgroundOptionsSource('empty');
-                  setBackgroundMode('color');
                   setShowBackgroundOptions(true);
                 }}
               />
@@ -971,6 +988,14 @@ const editTemplatesRoute = createRoute({
           className="hidden"
           onChange={handleOverlayChange}
         />
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          ref={overlayCameraInputRef}
+          className="hidden"
+          onChange={handleOverlayChange}
+        />
 
         <OverlayEditModal
           selectedImageOverlay={selectedImageOverlay}
@@ -1004,15 +1029,20 @@ const editTemplatesRoute = createRoute({
 
         <BackgroundOptionsModal
           showBackgroundOptions={showBackgroundOptions}
-          showBackgroundToggle={showBackgroundToggle}
-          backgroundMode={backgroundMode}
-          setBackgroundMode={setBackgroundMode}
           setShowBackgroundOptions={setShowBackgroundOptions}
           setBackgroundOptionsSource={setBackgroundOptionsSource}
           triggerBackgroundSelect={triggerBackgroundSelect}
-          setIsBackgroundColored={setIsBackgroundColored}
           colorPickerValue={colorPickerValue}
           handleSelectColor={handleSelectColor}
+          handleSelectTexture={handleSelectTexture}
+        />
+
+        <StickerPickerSheet
+          isOpen={showStickerPickerSheet}
+          onOpenChange={setShowStickerPickerSheet}
+          onCamera={triggerOverlayCameraSelect}
+          onUpload={triggerOverlaySelect}
+          onSelectSticker={handleSelectStickerAsset}
         />
 
         {showMotionOptions && (
@@ -1028,19 +1058,17 @@ const editTemplatesRoute = createRoute({
           />
         )}
         
-        {!shouldHideChrome && !showMotionOptions && !isStickerSheetOpen && !selectedTextId && (
+        {!shouldHideChrome && !showMotionOptions && !showStickerPickerSheet && !isStickerSheetOpen && !selectedTextId && (
           <OverlayNavBar
             isOverlayFocused={false}
             showBackgroundOptions={showBackgroundOptions}
             isEmptyState={isEmptyState}
             onOpenBackgroundOptions={() => {
               setBackgroundOptionsSource('navbar');
-              setBackgroundMode('image');
               setShowBackgroundOptions(true);
             }}
-            onTriggerOverlaySelect={triggerOverlaySelect}
+            onTriggerOverlaySelect={() => setShowStickerPickerSheet(true)}
             onAddTextOverlay={addTextOverlay}
-            onOpenMotionOptions={() => setShowMotionOptions(true)}
           />
         )}
       </div>
