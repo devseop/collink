@@ -10,17 +10,13 @@ export function useAuth() {
   const { user, isLoading, setUser, setLoading } = useAuthStore();
 
   useEffect(() => {
-    if (isAuthBypassEnabled(getCurrentHostname())) {
-      setUser(previewUser);
-      setLoading(false);
-      return;
-    }
+    const isBypassEnabled = isAuthBypassEnabled(getCurrentHostname());
 
     const syncSession = async () => {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      setUser(session?.user ?? null);
+      setUser(session?.user ?? (isBypassEnabled ? previewUser : null));
       setLoading(false);
     };
 
@@ -29,7 +25,7 @@ export function useAuth() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+      setUser(session?.user ?? (isBypassEnabled ? previewUser : null));
       setLoading(false);
     });
 
@@ -41,10 +37,6 @@ export function useAuth() {
   const signIn = useCallback(
     async (provider: AuthProvider) => {
       setLoading(true);
-      if (isAuthBypassEnabled(getCurrentHostname())) {
-        setLoading(false);
-        return;
-      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -63,16 +55,13 @@ export function useAuth() {
 
   const signOut = useCallback(async () => {
     setLoading(true);
-    if (isAuthBypassEnabled(getCurrentHostname())) {
-      setLoading(false);
-      return;
-    }
     const { error } = await supabase.auth.signOut();
     if (error) {
       console.error(error);
     }
+    setUser(isAuthBypassEnabled(getCurrentHostname()) ? previewUser : null);
     setLoading(false);
-  }, [setLoading]);
+  }, [setLoading, setUser]);
 
   return {
     user,

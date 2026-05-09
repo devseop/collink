@@ -24,4 +24,4 @@ export const isAuthBypassEnabled = (hostname: string) => {
   return isLocalhost(hostname) || isPrivateIpv4(hostname);
 };
 
-export const previewUser = { id: 'preview-user' } as User;
+export const previewUser = { id: '00000000-0000-0000-0000-000000000000' } as User;
