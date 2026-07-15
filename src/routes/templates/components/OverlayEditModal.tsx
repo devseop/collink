@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FONT_OPTIONS } from '../../../constants/fonts';
 import { DropIndicator, GridList, GridListItem, useDragAndDrop, type DragAndDropHooks } from 'react-aria-components';
-import { toastQueue } from '../../../components/AppToast';
+import { toastQueue } from '../../../components/appToastQueue';
 import BottomSheet from '../../../components/BottomSheet';
 import ColorPickerPanel from './ColorPickerPanel';
 

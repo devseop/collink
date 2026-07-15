@@ -5,6 +5,7 @@ import { useDebounce } from '../../hooks/useDebounce';
 import router from '../router';
 import { useDefaultTemplates } from '../../hooks/useDefaultTemplates';
 import { useTemplateSelectionStore } from '../../stores/templateSelectionStore';
+import { isVideoSource } from '../../utils/media';
 
 const startTemplatesRoute = createRoute({
   path: 'start',
@@ -91,14 +92,14 @@ const startTemplatesRoute = createRoute({
       const selectedTemplate = templates[activeIndex];
       if (!selectedTemplate) return;
       setSelectedTemplate(selectedTemplate);
-      router.navigate({ to: '/templates/edit', search: { templateId: undefined } });
+      router.navigate({ to: '/templates/edit', search: { templateId: undefined, source: undefined } });
     };
 
     return (
       <div className="flex flex-col gap-[48px] w-full">
       {/* header */}
       <div className='flex justify-end px-5 py-4'>
-        <button onClick={() => router.navigate({ to: '/templates/edit', search: { templateId: undefined } })}>
+        <button onClick={() => router.navigate({ to: '/templates/edit', search: { templateId: undefined, source: undefined } })}>
           건너뛰기
         </button>
       </div>
@@ -136,6 +137,16 @@ const startTemplatesRoute = createRoute({
                   <div
                     className="w-full h-full rounded-lg"
                     style={{ backgroundColor: template.backgroundColor }}
+                  />
+                ) : isVideoSource(template.thumbnailUrl ?? template.backgroundImageUrl) ? (
+                  <video
+                    src={template.thumbnailUrl ?? template.backgroundImageUrl}
+                    className="w-full h-full object-cover rounded-lg"
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    aria-label={`${template.category ?? '템플릿'} 비디오 미리보기`}
                   />
                 ) : (
                   <img

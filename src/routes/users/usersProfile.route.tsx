@@ -1,4 +1,4 @@
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, redirect } from '@tanstack/react-router';
 import usersRoute from './users.route';
 import { useAuth } from '../../hooks/useAuth';
 import { useGetProfile } from '../../hooks/users/useGetProfile';
@@ -18,8 +18,12 @@ import { Button, Menu, MenuItem, MenuTrigger } from 'react-aria-components';
 import { formatDate } from '../../utils/formatDate';
 import ConfirmModal from '../../components/ConfirmModal';
 import { Popover } from '../../components/Popover';
-import { SnsSettingsSheet } from '../../components/SnsSettingsSheet';
-import { toastQueue } from '../../components/AppToast';
+import { SnsSettingsSheet, type SnsListItem } from '../../components/SnsSettingsSheet';
+import { toastQueue } from '../../components/appToastQueue';
+import { TemplateMediaPreview } from '../../components/TemplateMediaPreview';
+import { usePlatforms } from '../../hooks/usePlatforms';
+import { supabase } from '../../lib/supabaseClient';
+import { getCurrentHostname, isAuthBypassEnabled, previewUser } from '../../utils/authBypass';
 
 import type { ProfileLink, ProfileLinkType } from '../../api/profileLinksAPI';
 
@@ -27,56 +31,79 @@ import type { ProfileLink, ProfileLinkType } from '../../api/profileLinksAPI';
 import IconSettings from '../../assets/icons/ic_settings_stroke.svg?react';
 import IconMoreStroke from '../../assets/icons/ic_more_stroke.svg?react';
 import IconAdd from '../../assets/icons/ic_add_stroke.svg?react';
-import IconInstagram from '../../assets/icons/ic_instagram_stroke.svg?react';
-import IconTwitter from '../../assets/icons/ic_twitter_stroke.svg?react';
-import IconTiktok from '../../assets/icons/ic_tiktok_stroke.svg?react';
-import IconYoutube from '../../assets/icons/ic_youtube_filled.svg?react';
-import IconMail from '../../assets/icons/ic_mail_stroke.svg?react';
 import IconLogout from '../../assets/icons/ic_logout_stroke_colored.svg?react';
 
-type SnsItem = {
-  type: ProfileLinkType;
-  name: string;
-  icon: JSX.Element;
+const PLATFORM_TYPE_MAP: Record<string, ProfileLinkType> = {
+  instagram: 'instagram',
+  youtube: 'youtube',
+  tiktok: 'tiktok',
+  x: 'twitter',
+  twitter: 'twitter',
+  email: 'email',
 };
 
-const SNS_LIST: SnsItem[] = [
-  {
-    type: 'instagram',
-    name: 'Instagram',
-    icon: <IconInstagram className="w-6 h-6" aria-hidden />,
-  },
-  {
-    type: 'youtube',
-    name: 'YouTube',
-    icon: <IconYoutube className="w-6 h-6" aria-hidden />,
-  },
-  {
-    type: 'tiktok',
-    name: 'TikTok',
-    icon: <IconTiktok className="w-6 h-6" aria-hidden />,
-  },
-  {
-    type: 'twitter',
-    name: 'X (Twitter)',
-    icon: <IconTwitter className="w-6 h-6" aria-hidden />,
-  },
-  
-  {
-    type: 'email',
-    name: 'Email',
-    icon: <IconMail className="w-6 h-6" aria-hidden />,
-  }
-]
+const getPlatformType = (platformLogoKey?: string): ProfileLinkType | undefined => {
+  if (!platformLogoKey) return undefined;
+  return PLATFORM_TYPE_MAP[platformLogoKey];
+};
 
-const SNS_MAP = SNS_LIST.reduce<Record<ProfileLinkType, SnsItem>>((acc, sns) => {
-  acc[sns.type] = sns;
-  return acc;
-}, {} as Record<ProfileLinkType, SnsItem>);
+const normalizeExternalUrl = (link: ProfileLink) => {
+  const value = link.url.trim();
+  if (!value) return null;
+  if (link.type === 'email' || link.platformLogoKey === 'email') {
+    return value.startsWith('mailto:') ? value : `mailto:${value}`;
+  }
+  if (/^https?:\/\//i.test(value)) return value;
+
+  switch (link.type) {
+    case 'instagram':
+      return `https://www.instagram.com/${value.replace(/^@/, '')}`;
+    case 'youtube':
+      return `https://www.youtube.com/${value}`;
+    case 'tiktok':
+      return `https://www.tiktok.com/@${value.replace(/^@/, '')}`;
+    case 'twitter':
+      return `https://x.com/${value.replace(/^@/, '')}`;
+    default:
+      return `https://${value}`;
+  }
+};
 
 const usersProfileRoute = createRoute({
   path: '$userId/profile',
   getParentRoute: () => usersRoute,
+  beforeLoad: async ({ params }) => {
+    const redirectToOwnProfile = (userId: string) =>
+      redirect({
+        to: '/users/$userId/profile',
+        params: { userId },
+        replace: true,
+        search: { toast: undefined },
+      });
+
+    if (isAuthBypassEnabled(getCurrentHostname())) {
+      if (params.userId !== previewUser.id) {
+        throw redirectToOwnProfile(previewUser.id);
+      }
+      return;
+    }
+
+    const {
+      data: { session },
+      error,
+    } = await supabase.auth.getSession();
+
+    if (error || !session) {
+      throw redirect({
+        to: '/logIn',
+        replace: true,
+      });
+    }
+
+    if (session.user.id !== params.userId) {
+      throw redirectToOwnProfile(session.user.id);
+    }
+  },
   validateSearch: (search: Record<string, unknown>) => ({
     toast: typeof search.toast === 'string' ? search.toast : undefined,
   }),
@@ -84,17 +111,19 @@ const usersProfileRoute = createRoute({
     const { toast } = usersProfileRoute.useSearch();
     const { userId } = usersProfileRoute.useParams();
     const { user, signOut } = useAuth();
+    const profileUserId = user?.id ?? userId;
     const navigate = useNavigate();
-    const { data: profile } = useGetProfile(user?.id ?? '');
-    const { data: profileLinks = [] } = useGetProfileLinks(user?.id ?? '');
+    const { data: profile } = useGetProfile(profileUserId);
+    const { data: profileLinks = [] } = useGetProfileLinks(profileUserId);
     const { mutate: updateProfileLinkActive } = useUpdateProfileLinkActive();
     const { mutateAsync: updateProfileLinkUrl } = useUpdateProfileLinkUrl();
     const { mutateAsync: createProfileLink } = useCreateProfileLink();
     const { mutate: deleteProfileLink } = useDeleteProfileLink();
-    const { data: templates } = useGetTemplatesByUserId(user?.id ?? '');
+    const { data: templates } = useGetTemplatesByUserId(profileUserId);
+    const { data: platforms = [] } = usePlatforms();
     const { mutate: deleteTemplate } = useDeleteTemplateById();
     const { mutate: publishTemplate } = usePublishTemplateById();
-    const {username, avatarUrl} = profile ?? {};
+    const { username, avatarUrl, displayName, bio } = profile ?? {};
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
     const menuRootRef = useRef<HTMLDivElement | null>(null);
     const [confirmAction, setConfirmAction] = useState<null | {
@@ -106,10 +135,21 @@ const usersProfileRoute = createRoute({
       type: 'delete' | 'publish';
       templateId: string;
     } | null>(null);
-    
+
     const showToast = useCallback((title: string, description?: string) => {
       toastQueue.add({ title, description }, { timeout: 2400 });
     }, []);
+
+    const snsList = useMemo<SnsListItem[]>(
+      () =>
+        platforms.map((platform) => ({
+          platformId: platform.id,
+          type: getPlatformType(platform.platformLogoKey),
+          name: platform.platformName,
+          logoSrc: platform.platformLogo,
+        })),
+      [platforms]
+    );
 
     const { visibleSns } = useMemo(() => {
       const linksWithUrl = profileLinks.filter((link) => Boolean(link.url?.trim()));
@@ -117,22 +157,24 @@ const usersProfileRoute = createRoute({
       const hasAnyUrl = linksWithUrl.length > 0;
 
       const visible = hasAnyUrl
-        ? activeLinksWithUrl
-            .map((link) => {
-              const sns = SNS_MAP[link.type];
-              if (!sns) return null;
-              return { ...sns, link };
-            })
-            .filter(Boolean)
-        : SNS_LIST.slice(0, 3).map((sns) => ({
+        ? activeLinksWithUrl.map((link) => ({
+            type: link.type,
+            name: link.platformName,
+            logoSrc: link.platformLogo,
+            link,
+          }))
+        : snsList.slice(0, 3).map((sns) => ({
             ...sns,
-            link: profileLinks.find((link) => link.type === sns.type) ?? null,
+            link:
+              profileLinks.find((link) =>
+                sns.platformId ? link.platformId === sns.platformId : link.type === sns.type
+              ) ?? null,
           }));
 
       return {
-        visibleSns: visible as Array<SnsItem & { link: ProfileLink | null }>,
+        visibleSns: visible as Array<SnsListItem & { link: ProfileLink | null }>,
       };
-    }, [profileLinks]);
+    }, [profileLinks, snsList]);
 
     const openSnsSheet = () => setIsSnsSheetOpen(true);
     const closeSnsSheet = () => setIsSnsSheetOpen(false);
@@ -143,11 +185,9 @@ const usersProfileRoute = createRoute({
         switch (key) {
           case 'notice':
             // navigate({ to: '/notice' });
-            console.log('notice');
             break;
           case 'feedback':
             // navigate({ to: '/feedback' });
-            console.log('feedback');
             break;
           case 'blog':
             window.open('/blog', '_blank', 'noopener,noreferrer');
@@ -164,11 +204,11 @@ const usersProfileRoute = createRoute({
     );
 
     const handleGoToNewTemplate = () => {
-      navigate({ to: '/templates/edit', search: { templateId: undefined } });
+      navigate({ to: '/templates/edit', search: { templateId: undefined, source: 'profile' } });
     };
 
     const handleEditTemplate = (templateId: string) => {
-      navigate({ to: '/templates/edit', search: { templateId } });
+      navigate({ to: '/templates/edit', search: { templateId, source: 'profile' } });
     };
 
     const handleDeleteTemplate = (templateId: string) => {
@@ -185,63 +225,50 @@ const usersProfileRoute = createRoute({
 
     const handleConfirmAction = () => {
       if (!confirmAction) return;
+      if (!user?.id) return;
       if (confirmAction.type === 'delete') {
-        deleteTemplate(confirmAction.templateId);
+        deleteTemplate({ userId: user.id, templateId: confirmAction.templateId });
       }
       if (confirmAction.type === 'publish') {
-        if (!user?.id) return;
         publishTemplate({ userId: user.id, templateId: confirmAction.templateId });
       }
       setConfirmAction(null);
     };
 
-    const handleOpenSnsLink = (type: ProfileLinkType, url: string) => {
-      const value = url.trim();
-
-      if (!value) return;
-
-      switch (type) {
-        case 'instagram':
-          window.open(`https://www.instagram.com/${value}`, '_blank', 'noopener,noreferrer');
-          break;
-        case 'youtube':
-          window.open(`https://www.youtube.com/channel/${value}`, '_blank', 'noopener,noreferrer');
-          break;
-        case 'tiktok':
-          window.open(`https://www.tiktok.com/@${value}`, '_blank', 'noopener,noreferrer');
-          break;
-        case 'twitter':
-          window.open(`https://x.com/${value}`, '_blank', 'noopener,noreferrer');
-          break;
-        case 'email':
-          window.open(`mailto:${value}`, '_blank', 'noopener,noreferrer');
-          break;
-        default:
-          break;
-      }
+    const handleOpenSnsLink = (link: ProfileLink | null) => {
+      if (!link) return;
+      const url = normalizeExternalUrl(link);
+      if (!url) return;
+      window.open(url, '_blank', 'noopener,noreferrer');
     };
 
     const renderSnsButtons = () => (
       <div className="flex flex-row gap-1 items-center">
         {visibleSns.map((sns) => {
           const isDisabled = !sns.link?.url || !sns.link.isActive;
-          const disabledClassName = isDisabled && 'opacity-20 cursor-not-allowed';
+          const disabledClassName = isDisabled ? 'opacity-20 cursor-not-allowed' : '';
 
           return (
             <button
-              key={sns.type}
+              key={sns.platformId ?? sns.type ?? sns.name}
               type="button"
               className={`p-1 ${disabledClassName}`}
               disabled={isDisabled}
               onClick={() => {
-                handleOpenSnsLink(sns.type, sns.link?.url ?? '');
+                handleOpenSnsLink(sns.link);
               }}
             >
-              {sns.icon}
+              {sns.logoSrc ? (
+                <img src={sns.logoSrc} alt="" className="h-6 w-6 object-contain" draggable={false} />
+              ) : (
+                <span className="block h-6 w-6 rounded-full bg-[#EDEDED]" aria-hidden />
+              )}
             </button>
           );
         })}
         <button
+          type="button"
+          aria-label="SNS 링크 설정 열기"
           onClick={openSnsSheet}
           className="m-1 p-1 bg-[#E5E5E5] rounded-full flex items-center justify-center"
         >
@@ -264,8 +291,8 @@ const usersProfileRoute = createRoute({
     }, [openMenuId]);
 
     useEffect(() => {
-      if (toast !== 'updated') return;
-      showToast('템플릿이 업데이트되었습니다');
+      if (toast !== 'updated' && toast !== 'created') return;
+      showToast(toast === 'created' ? '템플릿이 생성되었습니다' : '템플릿이 업데이트되었습니다');
       navigate({
         to: '/users/$userId/profile',
         params: { userId },
@@ -275,13 +302,13 @@ const usersProfileRoute = createRoute({
     }, [toast, navigate, showToast, userId]);
 
     return (
-      <div className="flex flex-col gap-8 mt-1">
+      <div className="flex flex-col gap-7 pb-8">
         <div className="flex flex-col gap-4">
           <div className="flex flex-row justify-between items-center">
             <div className="flex flex-row gap-3 items-center">
               {avatarUrl ? <img src={avatarUrl} className='w-12 h-12 rounded-full object-cover' alt="Profile" /> : <div className="w-12 h-12 rounded-full bg-[#F0F0F0]" aria-hidden />}
               <div className="flex flex-col gap-[7px]">
-                <p className="text-2xl font-bold leading-none">{username}</p>
+                <p className="text-2xl font-bold leading-none">{displayName || username || 'linkku'}</p>
                 <p className="text-sm text-[#6e6e6e]">linkku.us/{username}</p>
               </div>
             </div>
@@ -328,24 +355,44 @@ const usersProfileRoute = createRoute({
             </MenuTrigger>
           </div>
         {renderSnsButtons()}
+        {bio && <p className="text-sm leading-relaxed text-[#4B4B4B]">{bio}</p>}
         </div>
-        <button className="w-full rounded-xl flex flex-row gap-2 px-4 py-3 bg-[#B1FF8D] items-center justify-center" onClick={handleGoToNewTemplate}>
+        <button className="w-full rounded-xl flex flex-row gap-2 px-4 py-3 bg-[#B1FF8D] items-center justify-center transition-transform active:scale-[0.99]" onClick={handleGoToNewTemplate}>
           <IconAdd className="w-5 h-5" aria-hidden />
-          <span className="text-base text-black font-semibold">새 템플릿</span>
+          <span className="text-base text-black font-semibold">새 템플릿 만들기</span>
         </button>
-        <div className='grid grid-cols-2 gap-5 pb-10'>
+        {(templates ?? []).length === 0 && (
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#D8D8D8] bg-[#FAFAFA] px-6 text-center">
+            <p className="text-base font-semibold text-[#222222]">아직 만든 템플릿이 없어요.</p>
+            <p className="text-sm leading-relaxed text-[#777777]">첫 템플릿을 만들면 프로필 링크에서 바로 사용할 수 있어요.</p>
+          </div>
+        )}
+        <div className='grid grid-cols-2 gap-5'>
           {(templates ?? []).map((template) => (
             <div className="w-full" key={template.id}>
               <div className="flex flex-col gap-3">
-                {template.thumbnailUrl ? (
-                  <img
-                    src={template.thumbnailUrl}
-                    alt="템플릿 썸네일"
-                    className="w-full h-[344px] object-cover rounded-lg"
-                  />
-                ) : (
-                  <div className="w-full h-[344px] rounded-lg bg-[#F0F0F0]" aria-hidden />
-                )}
+                <button
+                  type="button"
+                  className="relative h-[344px] w-full overflow-hidden rounded-xl bg-[#F0F0F0] text-left shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-transform active:scale-[0.99]"
+                  onClick={() => handleEditTemplate(template.id)}
+                >
+                  {template.thumbnailUrl || template.backgroundImageUrl ? (
+                    <TemplateMediaPreview
+                      source={template.thumbnailUrl ?? template.backgroundImageUrl}
+                      alt="템플릿 썸네일"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : template.isBackgroundColored && template.backgroundColor ? (
+                    <div className="h-full w-full" style={{ backgroundColor: template.backgroundColor }} />
+                  ) : (
+                    <div className="h-full w-full bg-[#F0F0F0]" aria-hidden />
+                  )}
+                  <span className={`absolute right-2 top-2 rounded-full px-2 py-1 text-[10px] font-semibold ${
+                    template.isPublished ? 'bg-[#B1FF8D] text-black' : 'bg-white/90 text-[#666666]'
+                  }`}>
+                    {template.isPublished ? '게시중' : '초안'}
+                  </span>
+                </button>
                 <div className="flex flex-row px-2 justify-between items-center">
                   <span className="text-sm text-black font-regular">
                     {formatDate(template.createdAt)}
@@ -407,7 +454,7 @@ const usersProfileRoute = createRoute({
           isOpen={isSnsSheetOpen}
           onClose={closeSnsSheet}
           profileLinks={profileLinks}
-          snsList={SNS_LIST}
+          snsList={snsList}
           onToggleActive={(link, isActive) => {
             if (!user?.id) return;
             updateProfileLinkActive({
@@ -416,9 +463,14 @@ const usersProfileRoute = createRoute({
               userId: user.id,
             });
           }}
-          onAdd={async (type, inputValue) => {
+          onAdd={async (item, inputValue) => {
             if (!user?.id) return;
-            await createProfileLink({ userId: user.id, type, url: inputValue });
+            await createProfileLink({
+              userId: user.id,
+              platformId: item.platformId,
+              type: item.type,
+              url: inputValue,
+            });
             window.setTimeout(() => showToast('SNS 링크가 추가되었습니다'), 240);
           }}
           onEdit={async (link, inputValue) => {

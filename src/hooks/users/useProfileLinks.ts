@@ -7,11 +7,11 @@ import {
   updateProfileLinkUrl,
 } from '../../api/profileLinksAPI';
 
-export function useGetProfileLinks(userId: string) {
+export function useGetProfileLinks(userId: string, enabled = true) {
   return useQuery({
     queryKey: ['profileLinks', userId],
     queryFn: () => getProfileLinksByUserId(userId),
-    enabled: !!userId,
+    enabled: !!userId && enabled,
   });
 }
 
@@ -53,7 +53,8 @@ export function useUpdateProfileLinkUrl() {
 
 type CreateProfileLinkPayload = {
   userId: string;
-  type: Parameters<typeof createProfileLink>[1];
+  type?: Parameters<typeof createProfileLink>[1]['type'];
+  platformId?: string;
   url: string;
 };
 
@@ -61,8 +62,8 @@ export function useCreateProfileLink() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ userId, type, url }: CreateProfileLinkPayload) =>
-      createProfileLink(userId, type, url),
+    mutationFn: ({ userId, type, platformId, url }: CreateProfileLinkPayload) =>
+      createProfileLink(userId, { type, platformId, url }),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['profileLinks', variables.userId] });
     },

@@ -29,6 +29,8 @@ begin
 end;
 $$ language plpgsql;
 
+drop trigger if exists on_profile_links_updated on public.profile_links;
+
 create trigger on_profile_links_updated
 before update on public.profile_links
 for each row
@@ -37,15 +39,20 @@ execute procedure public.handle_profile_links_updated_at();
 alter table public.profile_links
   enable row level security;
 
+drop policy if exists "Users manage own profile links" on public.profile_links;
+drop policy if exists "Anyone can read active profile links" on public.profile_links;
+
 create policy "Users manage own profile links"
 on public.profile_links
 for all
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+to authenticated
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
 
 create policy "Anyone can read active profile links"
 on public.profile_links
 for select
+to anon, authenticated
 using (is_active = true);
 
 create index if not exists profile_links_user_id_created_at_idx

@@ -6,6 +6,7 @@ import { useDefaultTemplates } from '../../hooks/useDefaultTemplates';
 import { useTemplateSelectionStore } from '../../stores/templateSelectionStore';
 import { useTemplateEditorStore, type TemplateEditorSnapshot } from '../../stores/templateEditorStore';
 import { mapTemplateToEditorState } from '../../utils/editorOverlayMapper';
+import { isVideoSource } from '../../utils/media';
 import type { DefaultTemplate } from '../../types/templates';
 import IconImage from '../../assets/icons/ic_image_stroke.svg?react';
 import Header from '../../components/Header';
@@ -33,7 +34,7 @@ const selectTemplatesRoute = createRoute({
     const [activeIndex, setActiveIndex] = useState(0);
 
     const navigateToEdit = useCallback(() => {
-      router.navigate({ to: '/templates/edit', search: { templateId: undefined } });
+      router.navigate({ to: '/templates/edit', search: { templateId: undefined, source: undefined } });
     }, []);
 
     useEffect(() => {
@@ -103,12 +104,24 @@ const selectTemplatesRoute = createRoute({
                     {template.isBackgroundColored && template.backgroundColor ? (
                       <div className="h-full w-full" style={{ backgroundColor: template.backgroundColor }} />
                     ) : thumbnailSource ? (
-                      <img
-                        src={thumbnailSource}
-                        alt={`${getTemplateLabel(template, idx)} 미리보기`}
-                        className="h-full w-full object-cover"
-                        draggable={false}
-                      />
+                      isVideoSource(thumbnailSource) ? (
+                        <video
+                          src={thumbnailSource}
+                          className="h-full w-full object-cover"
+                          autoPlay
+                          muted
+                          loop
+                          playsInline
+                          aria-label={`${getTemplateLabel(template, idx)} 비디오 미리보기`}
+                        />
+                      ) : (
+                        <img
+                          src={thumbnailSource}
+                          alt={`${getTemplateLabel(template, idx)} 미리보기`}
+                          className="h-full w-full object-cover"
+                          draggable={false}
+                        />
+                      )
                     ) : (
                       <div className="flex h-full w-full items-center justify-center">
                         <IconImage className="h-20 w-20 opacity-30" aria-hidden />

@@ -77,3 +77,8 @@ body {
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
+
+.ios-squircle {
+  border-radius: 12px;
+  corner-shape: squircle;
+}
