@@ -1,12 +1,23 @@
 import { createRoute, redirect } from '@tanstack/react-router';
 import rootRoute from './root';
 import { supabase } from '../lib/supabaseClient';
-import { createProfile, getProfile } from '../api/profileAPI';
+import { createProfile, getProfile, updateIsUserVisited } from '../api/profileAPI';
+import { getProfileSetupStep } from './profileSetupFlow';
+import { getCurrentHostname, isAuthBypassEnabled, previewUser } from '../utils/authBypass';
 
 const indexRoute = createRoute({
   path: '/',
   getParentRoute: () => rootRoute,
   beforeLoad: async () => {
+    if (isAuthBypassEnabled(getCurrentHostname())) {
+      throw redirect({
+        to: '/users/$userId/profile',
+        params: { userId: previewUser.id },
+        replace: true,
+        search: { toast: undefined },
+      });
+    }
+
     const {
       data: { session },
       error,
@@ -25,10 +36,13 @@ const indexRoute = createRoute({
       profile = await createProfile(session.user.id);
     }
 
-    if (!profile.username) {
+    const setupStep = getProfileSetupStep(profile);
+
+    if (setupStep === 'onboarding') {
+      await updateIsUserVisited(session.user.id, true);
       throw redirect({
-        to: '/users/$userId/setUsername',
-        params: { userId: session.user.id },
+        to: '/onboarding/$step',
+        params: { step: 'link' },
         replace: true,
       });
     }

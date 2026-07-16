@@ -7,6 +7,7 @@ import { useGetProfile } from '../../hooks/users/useGetProfile';
 import IconImage from '../../assets/icons/ic_image.svg?react';
 import IconLinkSmall from '../../assets/icons/ic_link_small.svg?react';
 import { useGetPublishedTemplateByUser } from '../../hooks/templates/useGetPublishedTemplateByUser';
+import { TemplateMediaPreview } from '../../components/TemplateMediaPreview';
 
 const completedTemplatesRoute = createRoute({
   path: 'completed',
@@ -45,12 +46,14 @@ const completedTemplatesRoute = createRoute({
         </div>
         <div className="flex flex-col gap-3 items-center justify-center max-w-[270px] mx-auto">
           <div className="flex justify-center items-center bg-[#F0F0F0] rounded-lg mx-auto w-[270px] aspect-[430/932] overflow-hidden">
-            {template?.thumbnailUrl ? (
-              <img
-                src={template.thumbnailUrl}
+            {template?.thumbnailUrl || template?.backgroundImageUrl ? (
+              <TemplateMediaPreview
+                source={template.thumbnailUrl ?? template.backgroundImageUrl}
                 alt="템플릿 썸네일"
-                className="w-full h-full object-cover"
+                className="h-full w-full object-cover"
               />
+            ) : template?.isBackgroundColored && template.backgroundColor ? (
+              <div className="h-full w-full" style={{ backgroundColor: template.backgroundColor }} />
             ) : (
               <IconImage className="w-24 h-24 text-[#222222] opacity-30" aria-hidden />
             )}

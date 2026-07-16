@@ -32,6 +32,7 @@ export default function StickerPickerSheet({
   const [source, setSource] = useState<StickerSource>('assets');
   const [giphyQuery, setGiphyQuery] = useState('');
   const [showCameraAction, setShowCameraAction] = useState(false);
+  const [showGiphyCopyright, setShowGiphyCopyright] = useState(false);
   const debouncedGiphyQuery = useDebounce(giphyQuery, 350);
   const {
     data: stickerAssets = [],
@@ -64,13 +65,15 @@ export default function StickerPickerSheet({
     if (!isOpen) return;
     setSource('assets');
     setGiphyQuery('');
+    setShowGiphyCopyright(false);
     setShowCameraAction(supportsCameraCapture());
   }, [isOpen]);
 
   return (
-    <BottomSheet isOpen={isOpen} onOpenChange={onOpenChange} title="스티커" contentClassName="px-5 pb-8">
-      <div className="flex flex-col gap-5">
-        <div className="flex h-8 items-center gap-4">
+    <>
+      <BottomSheet isOpen={isOpen} onOpenChange={onOpenChange} title="스티커" contentClassName="px-5 pb-8">
+        <div className="flex flex-col gap-5">
+          <div className="flex h-8 items-center gap-4">
           {showCameraAction && (
             <button
               type="button"
@@ -122,7 +125,16 @@ export default function StickerPickerSheet({
               placeholder="GIPHY 검색"
               className="h-11 w-full rounded-xl bg-[#F4F4F4] px-4 text-[16px] text-[#222222] outline-none placeholder:text-[#8A8A8A]"
             />
-            <p className="text-[11px] font-semibold leading-none text-[#777777]">Powered by GIPHY</p>
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-semibold leading-none text-[#777777]">Powered by GIPHY</p>
+              <button
+                type="button"
+                className="text-[11px] font-semibold leading-none text-[#777777] underline underline-offset-2"
+                onClick={() => setShowGiphyCopyright(true)}
+              >
+                Copyright
+              </button>
+            </div>
           </div>
         )}
 
@@ -172,6 +184,31 @@ export default function StickerPickerSheet({
           </p>
         )}
       </div>
-    </BottomSheet>
+      </BottomSheet>
+
+      {showGiphyCopyright && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 px-8">
+          <button
+            type="button"
+            className="absolute inset-0"
+            aria-label="GIPHY 저작권 안내 닫기"
+            onClick={() => setShowGiphyCopyright(false)}
+          />
+          <div className="relative w-full max-w-[320px] rounded-2xl bg-white px-5 py-6 shadow-xl">
+            <p className="text-center text-base font-extrabold text-[#222222]">Copyright by GIPHY</p>
+            <p className="mt-3 text-center text-sm leading-relaxed text-[#666666]">
+              GIPHY에서 제공하는 스티커와 GIF는 GIPHY의 서비스 정책과 각 콘텐츠 권리자의 조건을 따릅니다.
+            </p>
+            <button
+              type="button"
+              className="mt-5 w-full rounded-xl bg-[#B1FF8D] px-4 py-3 text-sm font-semibold text-[#222222]"
+              onClick={() => setShowGiphyCopyright(false)}
+            >
+              확인
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

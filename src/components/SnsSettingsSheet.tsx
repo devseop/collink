@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Switch } from 'react-aria-components';
 
 import type { ProfileLink, ProfileLinkType } from '../api/profileLinksAPI';
@@ -10,9 +10,11 @@ import IconArrowLeft from '../assets/icons/ic_arrowBack_stroke.svg?react';
 import IconTrash from '../assets/icons/ic_trash_stroke.svg?react';
 
 export type SnsListItem = {
-  type: ProfileLinkType;
+  platformId?: string;
+  type?: ProfileLinkType;
   name: string;
-  icon: React.ReactNode;
+  icon?: ReactNode;
+  logoSrc?: string;
 };
 
 type SheetMode = 'list' | 'edit' | 'add';
@@ -24,7 +26,7 @@ type SnsSettingsSheetProps = {
   snsList: SnsListItem[];
   onToggleActive: (link: ProfileLink, isActive: boolean) => void;
   onEdit: (link: ProfileLink, inputValue: string) => Promise<void>;
-  onAdd: (type: ProfileLinkType, inputValue: string) => Promise<void>;
+  onAdd: (item: SnsListItem, inputValue: string) => Promise<void>;
   onDelete: (link: ProfileLink) => void;
 };
 
@@ -44,6 +46,38 @@ const INPUT_HINTS: Record<ProfileLinkType, string> = {
   email: '예시: hello@example.com',
 };
 
+const getItemKey = (item: SnsListItem) => item.platformId ?? item.type ?? item.name;
+
+const getLinkKey = (link: ProfileLink) => link.platformId ?? link.type ?? link.id;
+
+const isSameLinkItem = (link: ProfileLink, item: SnsListItem) => {
+  if (item.platformId && link.platformId === item.platformId) return true;
+  if (item.type && link.type === item.type) return true;
+  return false;
+};
+
+const renderSnsIcon = (item: SnsListItem, className = 'h-6 w-6') => {
+  if (item.icon) return item.icon;
+  if (item.logoSrc) {
+    return <img src={item.logoSrc} alt="" className={`${className} object-contain`} draggable={false} />;
+  }
+  return <span className={`${className} rounded-full bg-[#EDEDED]`} aria-hidden />;
+};
+
+const getInputPlaceholder = (item: SnsListItem) => {
+  if (item.type && INPUT_PLACEHOLDERS[item.type]) {
+    return `${INPUT_PLACEHOLDERS[item.type]} 입력해주세요`;
+  }
+  return `${item.name} 링크를 입력해주세요`;
+};
+
+const getInputHint = (item: SnsListItem) => {
+  if (item.type && INPUT_HINTS[item.type]) {
+    return INPUT_HINTS[item.type];
+  }
+  return '예시: https://example.com/username';
+};
+
 export function SnsSettingsSheet({
   isOpen,
   onClose,
@@ -55,7 +89,7 @@ export function SnsSettingsSheet({
   onDelete,
 }: SnsSettingsSheetProps) {
   const [mode, setMode] = useState<SheetMode>('list');
-  const [activeSnsType, setActiveSnsType] = useState<ProfileLinkType | null>(null);
+  const [activeItemKey, setActiveItemKey] = useState<string | null>(null);
   const [inputValue, setInputValue] = useState('');
   const [isMounted, setIsMounted] = useState(isOpen);
   const [isVisible, setIsVisible] = useState(false);
@@ -79,7 +113,7 @@ export function SnsSettingsSheet({
   useEffect(() => {
     if (!isOpen) {
       setMode('list');
-      setActiveSnsType(null);
+      setActiveItemKey(null);
       setInputValue('');
     }
   }, [isOpen]);
@@ -105,14 +139,18 @@ export function SnsSettingsSheet({
     const linksWithUrl = profileLinks.filter((link) => Boolean(link.url?.trim()));
     const added = linksWithUrl
       .map((link) => {
-        const item = snsList.find((sns) => sns.type === link.type);
-        if (!item) return null;
+        const item = snsList.find((sns) => isSameLinkItem(link, sns)) ?? {
+          platformId: link.platformId,
+          type: link.type,
+          name: link.platformName,
+          logoSrc: link.platformLogo,
+        };
         return { ...item, link };
       })
       .filter(Boolean);
 
-    const addedTypes = new Set(linksWithUrl.map((link) => link.type));
-    const notAddedList = snsList.filter((sns) => !addedTypes.has(sns.type));
+    const addedKeys = new Set(linksWithUrl.map(getLinkKey));
+    const notAddedList = snsList.filter((sns) => !addedKeys.has(getItemKey(sns)));
 
     return {
       addedLinks: added as Array<SnsListItem & { link: ProfileLink }>,
@@ -120,37 +158,47 @@ export function SnsSettingsSheet({
     };
   }, [profileLinks, snsList]);
 
-  const activeItem = useMemo(
-    () => (activeSnsType ? snsList.find((sns) => sns.type === activeSnsType) ?? null : null),
-    [activeSnsType, snsList]
-  );
+  const activeItem = useMemo(() => {
+    if (!activeItemKey) return null;
+    const listItem = snsList.find((sns) => getItemKey(sns) === activeItemKey);
+    if (listItem) return listItem;
+    const link = profileLinks.find((item) => getLinkKey(item) === activeItemKey);
+    return link
+      ? {
+          platformId: link.platformId,
+          type: link.type,
+          name: link.platformName,
+          logoSrc: link.platformLogo,
+        }
+      : null;
+  }, [activeItemKey, profileLinks, snsList]);
   const activeLink = useMemo(
-    () => (activeSnsType ? profileLinks.find((link) => link.type === activeSnsType) ?? null : null),
-    [activeSnsType, profileLinks]
+    () => (activeItemKey ? profileLinks.find((link) => getLinkKey(link) === activeItemKey) ?? null : null),
+    [activeItemKey, profileLinks]
   );
 
   if (!isMounted) return null;
 
   const openEdit = (link: ProfileLink) => {
     setMode('edit');
-    setActiveSnsType(link.type);
+    setActiveItemKey(getLinkKey(link));
     setInputValue(link.url ?? '');
   };
 
   const openAdd = (sns: SnsListItem) => {
     setMode('add');
-    setActiveSnsType(sns.type);
+    setActiveItemKey(getItemKey(sns));
     setInputValue('');
   };
 
   const goBackToList = () => {
     setMode('list');
-    setActiveSnsType(null);
+    setActiveItemKey(null);
     setInputValue('');
   };
 
   const handleSubmit = async () => {
-    if (!activeSnsType) return;
+    if (!activeItem) return;
     const value = inputValue.trim();
     if (!value) return;
     setIsSubmitting(true);
@@ -161,7 +209,7 @@ export function SnsSettingsSheet({
         return;
       }
       if (mode === 'add') {
-        await onAdd(activeSnsType, value);
+        await onAdd(activeItem, value);
         onClose();
       }
     } finally {
@@ -219,9 +267,9 @@ export function SnsSettingsSheet({
             {addedLinks.length > 0 && (
               <div className="flex flex-col gap-3">
                 {addedLinks.map((sns) => (
-                  <div key={sns.type} className="flex items-center justify-between px-5 py-3">
+                  <div key={getItemKey(sns)} className="flex items-center justify-between px-5 py-3">
                     <div className="flex items-center gap-3">
-                      {sns.icon}
+                      {renderSnsIcon(sns)}
                       <span className="text-sm font-medium">{sns.name}</span>
                     </div>
                     <div className="flex items-center gap-8">
@@ -252,14 +300,14 @@ export function SnsSettingsSheet({
               <div className="mt-2 flex flex-col gap-3">
                 {notAdded.map((sns) => (
                   <button
-                    key={sns.type}
+                    key={getItemKey(sns)}
                     type="button"
                     className="flex items-center justify-between py-2 px-5"
                     aria-label={`${sns.name} 추가`}
                     onClick={() => openAdd(sns)}
                   >
                     <div className="flex items-center gap-3">
-                      {sns.icon}
+                      {renderSnsIcon(sns)}
                       <span className="text-sm font-medium">{sns.name}</span>
                     </div>
                     <IconChevronRight className="h-4 w-4" aria-hidden />
@@ -275,18 +323,18 @@ export function SnsSettingsSheet({
               <input
                 value={inputValue}
                 onChange={(event) => setInputValue(event.target.value)}
-                placeholder={`${INPUT_PLACEHOLDERS[activeItem.type]} 입력해주세요`}
+                placeholder={getInputPlaceholder(activeItem)}
                 className="w-full rounded-xl bg-[#F4F4F4] px-4 py-3 text-sm text-black placeholder:text-[#B0B0B0] focus:outline-none"
                 disabled={isSubmitting}
               />
-              <p className="text-xs text-[#666666]">{INPUT_HINTS[activeItem.type]}</p>
+              <p className="text-xs text-[#666666]">{getInputHint(activeItem)}</p>
             </div>
             <div className="flex flex-col gap-3">
               <button
                 type="button"
                 className="w-full rounded-xl bg-[#B1FF8D] px-4 py-3 text-center font-semibold text-black disabled:opacity-60"
                 onClick={handleSubmit}
-                disabled={isSubmitting}
+                disabled={isSubmitting || !inputValue.trim()}
               >
                 {mode === 'add' ? '추가하기' : '수정하기'}
               </button>

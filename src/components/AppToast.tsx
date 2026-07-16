@@ -2,33 +2,13 @@ import { type CSSProperties } from 'react';
 import {
   UNSTABLE_ToastRegion as ToastRegion,
   UNSTABLE_Toast as Toast,
-  UNSTABLE_ToastQueue as ToastQueue,
   UNSTABLE_ToastContent as ToastContent,
   Button,
   Text,
   type ToastProps,
 } from 'react-aria-components';
-import { flushSync } from 'react-dom';
 import IconClose from '../assets/icons/ic_close_white.svg?react';
-
-export type AppToastContent = {
-  title: string;
-  description?: string;
-};
-
-export const toastQueue = new ToastQueue<AppToastContent>({
-  wrapUpdate(fn) {
-    if (typeof document !== 'undefined' && 'startViewTransition' in document) {
-      (document as { startViewTransition: (callback: () => void) => void }).startViewTransition(
-        () => {
-          flushSync(fn);
-        },
-      );
-    } else {
-      fn();
-    }
-  },
-});
+import { toastQueue, type AppToastContent } from './appToastQueue';
 
 export function AppToastRegion() {
   return (

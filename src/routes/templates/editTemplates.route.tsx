@@ -28,6 +28,7 @@ import { safeRandomUUID } from '../../utils/random';
 import { loadFonts } from '../../utils/loadFonts';
 import { FONT_OPTIONS } from '../../constants/fonts';
 import { useScreenshot } from 'use-react-screenshot';
+import { isVideoSource } from '../../utils/media';
 
 
 const getTextDecorationValue = (underline?: boolean, strikethrough?: boolean) => {
@@ -94,6 +95,16 @@ const normalizeRotation = (value: number) => {
   const mod = value % 360;
   return mod < 0 ? mod + 360 : mod;
 };
+
+const formatEditorDateTitle = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}.${month}.${day}`;
+};
+
+const isUuid = (value?: string) =>
+  Boolean(value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value));
 
 const loadImageElement = (src: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
@@ -169,9 +180,14 @@ const editTemplatesRoute = createRoute({
   getParentRoute: () => templatesRoute,
   validateSearch: (search: Record<string, unknown>) => ({
     templateId: typeof search.templateId === 'string' ? search.templateId : undefined,
+    source: search.source === 'profile' ? 'profile' : undefined,
   }),
   component: function EditTemplatesPage() {
-    const { templateId } = editTemplatesRoute.useSearch();
+    const { templateId, source } = editTemplatesRoute.useSearch();
+    const isProfileEditor = source === 'profile';
+    const isInvalidTemplateId = Boolean(templateId && !isUuid(templateId));
+    const queryTemplateId = isInvalidTemplateId ? undefined : templateId;
+    const editorDateTitle = useMemo(() => formatEditorDateTitle(), []);
     const selectedTemplate = useTemplateSelectionStore((state) => state.selectedTemplate);
     const queryClient = useQueryClient();
     const setDraft = useTemplateEditorStore((state) => state.setDraft);
@@ -181,7 +197,8 @@ const editTemplatesRoute = createRoute({
     const draftSnapshot = useTemplateEditorStore((state) => state.draft);
     const committedSnapshot = useTemplateEditorStore((state) => state.committed);
     const initialSnapshotRef = useRef<TemplateEditorSnapshot | null>(null);
-    const { data: editingTemplate, isLoading: isEditingTemplateLoading } = useGetTemplateById(templateId);
+    const { user } = useAuth();
+    const { data: editingTemplate, isLoading: isEditingTemplateLoading } = useGetTemplateById(queryTemplateId, user?.id);
     const captureRef = useRef<HTMLDivElement | null>(null);
     const contentRef = useRef<HTMLDivElement | null>(null);
     const [showBackgroundOptions, setShowBackgroundOptions] = useState(false);
@@ -190,9 +207,9 @@ const editTemplatesRoute = createRoute({
       () =>
         (committedSnapshot?.animationType as AnimationType | undefined) ??
         (draftSnapshot?.animationType as AnimationType | undefined) ??
-        (templateId ? (editingTemplate?.animationType as AnimationType | undefined) : undefined) ??
+        (queryTemplateId ? (editingTemplate?.animationType as AnimationType | undefined) : undefined) ??
         'default',
-      [committedSnapshot, draftSnapshot, templateId, editingTemplate?.animationType]
+      [committedSnapshot, draftSnapshot, queryTemplateId, editingTemplate?.animationType]
     );
     const [animationType, setAnimationType] = useState<AnimationType>(initialAnimationType);
     const [animationPreviewType, setAnimationPreviewType] = useState<AnimationType>(initialAnimationType);
@@ -232,11 +249,11 @@ const editTemplatesRoute = createRoute({
           overlays: draftSnapshot!.overlays.map((overlay) => ({ ...overlay })),
         };
       }
-      if (templateId) {
+      if (queryTemplateId) {
         return mapTemplateToEditorState(editingTemplate ?? null);
       }
       return mapTemplateToEditorState(selectedTemplate);
-    }, [committedSnapshot, draftSnapshot, selectedTemplate, templateId, editingTemplate]);
+    }, [committedSnapshot, draftSnapshot, selectedTemplate, queryTemplateId, editingTemplate]);
     const getOverlayVerticalDragBounds = useCallback(() => {
       if (typeof window === 'undefined') return null;
       const rect = contentRef.current?.getBoundingClientRect();
@@ -251,7 +268,19 @@ const editTemplatesRoute = createRoute({
       };
     }, []);
 
-    const { user } = useAuth();
+    const handleBackFromProfileEditor = useCallback(() => {
+      if (!isProfileEditor || !user?.id) {
+        history.back();
+        return;
+      }
+
+      router.navigate({
+        to: '/users/$userId/profile',
+        params: { userId: user.id },
+        search: { toast: undefined },
+        replace: true,
+      });
+    }, [isProfileEditor, user?.id]);
     const {
       previewImage,
       backgroundFile,
@@ -324,7 +353,7 @@ const editTemplatesRoute = createRoute({
     }, [templateId]);
     
     useEffect(() => {
-      if (templateId && isEditingTemplateLoading) return;
+      if (queryTemplateId && isEditingTemplateLoading) return;
       if (initialSnapshotRef.current) return;
       initialSnapshotRef.current = {
         backgroundImageUrl: previewImage,
@@ -334,7 +363,7 @@ const editTemplatesRoute = createRoute({
         overlays: overlays.map((overlay) => ({ ...overlay })),
         animationType,
       };
-    }, [backgroundColor, backgroundFile, isBackgroundColored, overlays, previewImage, animationType, templateId, isEditingTemplateLoading]);
+    }, [backgroundColor, backgroundFile, isBackgroundColored, overlays, previewImage, animationType, queryTemplateId, isEditingTemplateLoading]);
 
     useEffect(() => {
       loadFonts(FONT_OPTIONS).catch(() => {});
@@ -369,14 +398,6 @@ const editTemplatesRoute = createRoute({
       setAnimationPreviewType(animationType);
     }, [animationType]);
 
-    if (templateId && !isEditingTemplateLoading && !editingTemplate) {
-      return (
-        <div className="flex h-full items-center justify-center text-sm text-slate-500">
-          404 not found
-        </div>
-      );
-    }
-
     useEffect(() => {
       if (typeof window === 'undefined') return;
       const node = contentRef.current;
@@ -410,9 +431,13 @@ const editTemplatesRoute = createRoute({
       window.setTimeout(() => setIsAnimationPreviewing(false), 900);
     }, []);
 
-    const [, setIsSaving] = useState(false);
-    const [, setSaveError] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
     const [, setDidSave] = useState(false);
+
+    useEffect(() => {
+      setSaveError((current) => (current ? null : current));
+    }, [backgroundColor, isBackgroundColored, overlays, previewImage]);
 
     const {
       selectedImageId,
@@ -512,14 +537,17 @@ const editTemplatesRoute = createRoute({
         setDidSave(false);
         return;
       }
-      if (templateId && !editingTemplate) {
+      if (queryTemplateId && !editingTemplate) {
         setSaveError('편집할 템플릿을 찾을 수 없어요.');
         setDidSave(false);
         return;
       }
 
-      if (overlays.length === 0) {
-        setSaveError('최소 한 개 이상의 요소를 추가해주세요.');
+      const hasBackgroundContent = Boolean(previewImage || (isBackgroundColored && backgroundColor));
+      const hasSavableContent = hasBackgroundContent || overlays.length > 0;
+
+      if (!hasSavableContent) {
+        setSaveError('배경, 이미지, 스티커, 텍스트 중 하나를 추가해주세요.');
         setDidSave(false);
         return;
       }
@@ -537,7 +565,7 @@ const editTemplatesRoute = createRoute({
           animationType,
         };
 
-        const sourceTemplateId = templateId ?? selectedTemplate?.id ?? null;
+        const sourceTemplateId = queryTemplateId ?? selectedTemplate?.id ?? null;
         replaceDraft(snapshot, sourceTemplateId);
         commitDraft(sourceTemplateId);
 
@@ -592,9 +620,9 @@ const editTemplatesRoute = createRoute({
         const canvasWidth = Math.round(canvasRect?.width ?? window.innerWidth);
         const canvasHeight = Math.round(canvasRect?.height ?? window.innerHeight);
 
-        if (templateId) {
+        if (queryTemplateId) {
           await updateCustomTemplate({
-            templateId,
+            templateId: queryTemplateId,
             userId: user.id,
             backgroundImageUrl,
             backgroundColor: shouldUseColor ? backgroundColor ?? undefined : undefined,
@@ -632,8 +660,19 @@ const editTemplatesRoute = createRoute({
             canvasWidth,
             canvasHeight,
           });
+          await queryClient.invalidateQueries({ queryKey: ['templatesByUser', user.id] });
+          await queryClient.invalidateQueries({ queryKey: ['publishedTemplate', user.id] });
           setDidSave(true);
           resetAll();
+          if (isProfileEditor) {
+            router.navigate({
+              to: '/users/$userId/profile',
+              params: { userId: user.id },
+              search: { toast: 'created' },
+              replace: true,
+            });
+            return;
+          }
           router.navigate({ to: '/templates/completed', search: { mode: 'create' } });
         }
       } catch (error) {
@@ -650,8 +689,9 @@ const editTemplatesRoute = createRoute({
       isBackgroundColored,
       backgroundColor,
       animationType,
-      templateId,
+      queryTemplateId,
       editingTemplate,
+      isProfileEditor,
       queryClient,
       setSelectedImageId,
       setSelectedTextId,
@@ -691,7 +731,7 @@ const editTemplatesRoute = createRoute({
         setSelectedImageId((current) => (current === overlayId ? null : current));
         setSelectedTextId((current) => (current === overlayId ? null : current));
       },
-      [removeOverlay]
+      [removeOverlay, setSelectedImageId, setSelectedTextId]
     );
 
     const handleRemoveImageFromSheet = useCallback(
@@ -876,8 +916,24 @@ const editTemplatesRoute = createRoute({
         if (!selectedTextId) return;
         updateTextStyle(selectedTextId, { textColor: color });
       },
-      [selectedTextId, updateTextStyle]
+      [selectedTextId, setTextColorValue, updateTextStyle]
     );
+
+    if (queryTemplateId && isEditingTemplateLoading) {
+      return (
+        <div className="flex h-full items-center justify-center text-sm text-slate-500">
+          템플릿을 불러오는 중입니다
+        </div>
+      );
+    }
+
+    if (isInvalidTemplateId || (queryTemplateId && !editingTemplate)) {
+      return (
+        <div className="flex h-full items-center justify-center text-sm text-slate-500">
+          404 not found
+        </div>
+      );
+    }
 
   return (
       <div
@@ -891,25 +947,44 @@ const editTemplatesRoute = createRoute({
         {!shouldHideChrome && (
           <Header
             useConfirmOnBack={hasChanges}
-            templateTabs={{
-              selectedKey: 'edit',
-              onSelectionChange: (key) => {
-                if (key === 'edit') return;
-                persistDraftSnapshot();
-                router.navigate({ to: '/templates/select' });
-              },
-            }}
+            onBack={isProfileEditor ? handleBackFromProfileEditor : undefined}
+            title={isProfileEditor ? editorDateTitle : undefined}
+            templateTabs={
+              isProfileEditor
+                ? undefined
+                : {
+                    selectedKey: 'edit',
+                    onSelectionChange: (key) => {
+                      if (key === 'edit') return;
+                      persistDraftSnapshot();
+                      router.navigate({ to: '/templates/select' });
+                    },
+                  }
+            }
             rightAction={{
-              label: '공유',
+              label: isProfileEditor ? '저장' : '공유',
               onClick: handleSaveTemplate,
-              disabled: Boolean(editingOverlayId),
+              disabled: Boolean(editingOverlayId) || isSaving,
+              variant: isProfileEditor ? 'primary' : 'default',
             }}
           />
         )}
         <div ref={captureRef} className="inset-0 z-0 w-full h-full object-cover">
           {previewImage && (
             <div className="inset-0 z-0 w-full h-full object-cover">
-              <img src={previewImage} alt="미리보기" className="w-full h-full object-cover" />
+              {isVideoSource(previewImage) ? (
+                <video
+                  src={previewImage}
+                  className="h-full w-full object-cover"
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  aria-label="배경 비디오 미리보기"
+                />
+              ) : (
+                <img src={previewImage} alt="미리보기" className="w-full h-full object-cover" />
+              )}
             </div>
           )}
           {!previewImage && isBackgroundColored && backgroundColor && (
@@ -974,9 +1049,17 @@ const editTemplatesRoute = createRoute({
           </div>
         )}
 
+        {saveError && !shouldHideChrome && (
+          <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+7rem)] z-[55] flex justify-center px-5">
+            <p className="max-w-[360px] rounded-full bg-black/75 px-4 py-2 text-center text-[13px] font-medium text-white shadow-lg">
+              {saveError}
+            </p>
+          </div>
+        )}
+
         <input
           type="file"
-          accept="image/*"
+          accept="image/*,video/mp4,video/webm,video/quicktime"
           ref={backgroundInputRef}
           className="hidden"
           onChange={handleBackgroundChange}
@@ -1063,11 +1146,13 @@ const editTemplatesRoute = createRoute({
             isOverlayFocused={false}
             showBackgroundOptions={showBackgroundOptions}
             isEmptyState={isEmptyState}
+            profileMode={isProfileEditor}
             onOpenBackgroundOptions={() => {
               setBackgroundOptionsSource('navbar');
               setShowBackgroundOptions(true);
             }}
             onTriggerOverlaySelect={() => setShowStickerPickerSheet(true)}
+            onTriggerImageSelect={triggerOverlaySelect}
             onAddTextOverlay={addTextOverlay}
           />
         )}

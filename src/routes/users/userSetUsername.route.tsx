@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { createProfile, getProfile, updateUsername } from '../../api/profileAPI';
 import { getCurrentHostname, isAuthBypassEnabled } from '../../utils/authBypass';
+import { getProfileSetupStep } from '../profileSetupFlow';
 import usersRoute from './users.route';
 import IconLogo from '../../assets/icons/symbol_linkku.svg?react';
 
@@ -40,14 +41,24 @@ const userSetUsernameRoute = createRoute({
       profile = await createProfile(session.user.id);
     }
 
-    // if (profile.username) {
-    //   throw redirect({
-    //     to: '/users/$userId/profile',
-    //     params: { userId: session.user.id },
-    //     replace: true,
-    //     search: { toast: undefined },
-    //   });
-    // }
+    const setupStep = getProfileSetupStep(profile);
+
+    if (setupStep === 'onboarding') {
+      throw redirect({
+        to: '/onboarding/$step',
+        params: { step: 'link' },
+        replace: true,
+      });
+    }
+
+    if (setupStep === 'profile') {
+      throw redirect({
+        to: '/users/$userId/profile',
+        params: { userId: session.user.id },
+        replace: true,
+        search: { toast: undefined },
+      });
+    }
 
     return profile;
   },
@@ -118,7 +129,7 @@ const userSetUsernameRoute = createRoute({
 
         try {
           await updateUsername(userId, trimmed);
-          await navigate({ to: '/', replace: true, search: {} });
+          await navigate({ to: '/templates/select', replace: true });
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Username 저장에 실패했습니다.';
           setErrorMessage(message);

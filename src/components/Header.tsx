@@ -9,7 +9,9 @@ type HeaderProps = {
   useConfirmOnBack?: boolean;
   confirmTitle?: string;
   confirmMessage?: string;
+  onBack?: () => void;
   onConfirmBack?: () => void;
+  title?: string;
   templateTabs?: {
     selectedKey: HeaderTabKey;
     onSelectionChange: (key: HeaderTabKey) => void;
@@ -19,6 +21,7 @@ type HeaderProps = {
     onClick: () => void;
     disabled?: boolean;
     ariaLabel?: string;
+    variant?: 'default' | 'primary';
   };
 };
 
@@ -26,7 +29,9 @@ const Header = ({
   useConfirmOnBack = false,
   confirmTitle = '이전으로 돌아갈까요?',
   confirmMessage = '지금 돌아가면 현재 작업 중인 내용이 삭제됩니다.',
+  onBack,
   onConfirmBack,
+  title,
   templateTabs,
   rightAction,
 }: HeaderProps) => {
@@ -37,6 +42,10 @@ const Header = ({
       setIsModalOpen(true);
       return;
     }
+    if (onBack) {
+      onBack();
+      return;
+    }
     history.back();
   };
 
@@ -44,6 +53,10 @@ const Header = ({
     setIsModalOpen(false);
     if (onConfirmBack) {
       onConfirmBack();
+      return;
+    }
+    if (onBack) {
+      onBack();
       return;
     }
     history.back();
@@ -57,7 +70,7 @@ const Header = ({
         <button onClick={handleGoBack} aria-label="이전으로 이동" className="w-10 h-10 bg-white/70 rounded-full backdrop-blur-sm flex items-center justify-center">
           <IconArrowLeft className="w-5 h-5" aria-hidden />
         </button>
-        {templateTabs && (
+        {templateTabs ? (
           <Tabs
             selectedKey={templateTabs.selectedKey}
             onSelectionChange={(key) => {
@@ -76,14 +89,22 @@ const Header = ({
               </Tab>
             </TabList>
           </Tabs>
-        )}
+        ) : title ? (
+          <p className="absolute left-1/2 -translate-x-1/2 text-[16px] font-extrabold leading-none text-[#222222]">
+            {title}
+          </p>
+        ) : null}
         {rightAction ? (
           <button
             type="button"
             onClick={rightAction.onClick}
             disabled={rightAction.disabled}
             aria-label={rightAction.ariaLabel ?? rightAction.label}
-            className="px-4 h-10 bg-white/70 text-[#222222] text-[15px] leading-none font-semibold rounded-full border border-white/40 backdrop-blur-sm disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+            className={`px-4 h-10 text-[15px] leading-none font-semibold rounded-full border backdrop-blur-sm disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors ${
+              rightAction.variant === 'primary'
+                ? 'bg-[#B1FF8D] text-[#222222] border-[#B1FF8D]'
+                : 'bg-white/70 text-[#222222] border-white/40'
+            }`}
           >
             {rightAction.label}
           </button>

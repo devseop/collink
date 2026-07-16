@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { createRoute, useNavigate } from '@tanstack/react-router';
 import rootRoute from './root';
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
@@ -6,6 +7,7 @@ import { mapTemplateItemsToRender, type MappedTemplateItem } from '../utils/temp
 import { DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_SIZE, DEFAULT_TEXT_FONT_WEIGHT } from '../constants/templates';
 import { useGetPublishedTemplateByUser } from '../hooks/templates/useGetPublishedTemplateByUser';
 import { useGetProfileByUsername } from '../hooks/users/useGetProfile';
+import { useGetProfileLinks } from '../hooks/users/useProfileLinks';
 import { getCurrentHostname, isAuthBypassEnabled } from '../utils/authBypass';
 import IconHome from '../assets/icons/ic_home_filled.svg?react';
 import IconList from '../assets/icons/ic_listed_stroke.svg?react';
@@ -18,6 +20,8 @@ import IconTiktokUrl from '../assets/icons/ic_tiktok_stroke.svg?url';
 import IconTwitterUrl from '../assets/icons/ic_twitter_stroke.svg?url';
 import type { TemplateItem } from '../types/templates';
 import type { PublicTemplate } from '../api/templateAPI';
+import type { ProfileLink } from '../api/profileLinksAPI';
+import { isVideoSource } from '../utils/media';
 
 type AnimationType = 'default' | 'spread' | 'collage';
 
@@ -105,20 +109,54 @@ const getTextDecorationValue = (decoration?: string | null) => {
 };
 
 type LinkItem = Extract<MappedTemplateItem, { type: 'image' }>;
+type LinkListItem = {
+  key: string | number;
+  src: string;
+  label: string;
+  url?: string;
+};
 
-const LinkList = ({ items }: { items: LinkItem[] }) => (
+const normalizeProfileLinkUrl = (link: ProfileLink) => {
+  const value = link.url.trim();
+  if (!value) return undefined;
+  if (link.type === 'email' || link.platformLogoKey === 'email') {
+    return value.startsWith('mailto:') ? value : `mailto:${value}`;
+  }
+  if (/^https?:\/\//i.test(value)) return value;
+
+  switch (link.type) {
+    case 'instagram':
+      return `https://www.instagram.com/${value.replace(/^@/, '')}`;
+    case 'youtube':
+      return `https://www.youtube.com/${value}`;
+    case 'tiktok':
+      return `https://www.tiktok.com/@${value.replace(/^@/, '')}`;
+    case 'twitter':
+      return `https://x.com/${value.replace(/^@/, '')}`;
+    default:
+      return `https://${value}`;
+  }
+};
+
+const LinkList = ({ items, onOpen }: { items: LinkListItem[]; onOpen: (url?: string) => void }) => (
   <div
     data-scroll-lock-ignore
     className="fixed left-0 right-0 bottom-[calc(env(safe-area-inset-bottom)+3rem)] z-40 pl-[calc(env(safe-area-inset-left)+1rem)] pr-[calc(env(safe-area-inset-right)+1rem)]"
   >
     <div className="flex flex-col gap-3">
       {items.map((item) => (
-        <div key={item.key} className="flex flex-row items-center bg-white/70 backdrop-blur-sm p-2 rounded-[2px] justify-center">
-          <img src={item.src} alt="링크 스티커" className="h-12 w-12 rounded-[2px] object-cover" />
+        <button
+          key={item.key}
+          type="button"
+          className="flex flex-row items-center bg-white/70 backdrop-blur-sm p-2 rounded-[2px] justify-center text-left disabled:cursor-default"
+          disabled={!item.url}
+          onClick={() => onOpen(item.url)}
+        >
+          <img src={item.src} alt="" className="h-12 w-12 rounded-[2px] object-cover" />
           <div className="flex-1">
-            <p className="text-sm text-[#222222] font-medium truncate text-center">{item.linkDescription || '링크 스티커'}</p>
+            <p className="text-sm text-[#222222] font-medium truncate text-center">{item.label}</p>
           </div>
-        </div>
+        </button>
       ))}
     </div>
   </div>
@@ -137,6 +175,7 @@ const publicTemplateRoute = createRoute({
       profileId,
       !isPreviewMode
     );
+    const { data: profileLinks = [] } = useGetProfileLinks(profileId, Boolean(profileId) && !isPreviewMode);
     const resolvedTemplate = isPreviewMode ? PREVIEW_TEMPLATE : template;
     const resolvedLoading = isPreviewMode ? false : isLoading;
     const resolvedError = isPreviewMode ? null : error;
@@ -293,6 +332,25 @@ const publicTemplateRoute = createRoute({
       [renderedItems]
     );
 
+    const linkListItems = useMemo<LinkListItem[]>(() => {
+      const templateLinks = linkItems.map((item) => ({
+        key: `template-${item.key}`,
+        src: item.src,
+        label: item.linkDescription || '링크 스티커',
+        url: item.linkUrl,
+      }));
+      const profileLinkItems = profileLinks
+        .filter((link) => link.isActive && Boolean(link.url?.trim()))
+        .map((link) => ({
+          key: `profile-${link.platformKey}`,
+          src: link.platformLogo,
+          label: link.platformName,
+          url: normalizeProfileLinkUrl(link),
+        }));
+
+      return [...templateLinks, ...profileLinkItems];
+    }, [linkItems, profileLinks]);
+
     const openLink = useCallback((url?: string) => {
       if (!url) return;
       window.open(url, '_blank', 'noopener,noreferrer');
@@ -332,12 +390,24 @@ const publicTemplateRoute = createRoute({
           <>
             {resolvedTemplate.isBackgroundColored && resolvedTemplate.backgroundColor ? (
               <div className="absolute inset-0" style={{ backgroundColor: resolvedTemplate.backgroundColor }} />
-            ) : resolvedTemplate.backgroundImageUrl  ? (
-              <img
-                src={resolvedTemplate.backgroundImageUrl}
-                alt="템플릿 배경"
-                className="block w-full h-full object-cover"
-              />
+            ) : resolvedTemplate.backgroundImageUrl ? (
+              isVideoSource(resolvedTemplate.backgroundImageUrl) ? (
+                <video
+                  src={resolvedTemplate.backgroundImageUrl}
+                  className="block h-full w-full object-cover"
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  aria-label="템플릿 배경 비디오"
+                />
+              ) : (
+                <img
+                  src={resolvedTemplate.backgroundImageUrl}
+                  alt="템플릿 배경"
+                  className="block w-full h-full object-cover"
+                />
+              )
             ) : (
               <div className="absolute inset-0 bg-black" />
             )}
@@ -449,7 +519,7 @@ const publicTemplateRoute = createRoute({
                   })}
               </div>
             </div>
-            {showLinkList && <LinkList items={linkItems} />}
+            {showLinkList && <LinkList items={linkListItems} onOpen={openLink} />}
           </>
         )}
       </div>

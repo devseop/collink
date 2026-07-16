@@ -8,7 +8,7 @@ const usersRoute = createRoute({
   getParentRoute: () => rootRoute,
   component: () => {
     return (
-      <div className="flex flex-col h-full p-5">
+      <div className="flex h-full flex-col overflow-y-auto p-4 scrollbar-none">
         <Outlet />
       </div>
     );
