@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { createRoute } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from 'react';
@@ -7,6 +8,7 @@ import { useOverlayEditor, IMAGE_SCALE_PERCENT_MIN } from '../../hooks/overlay/u
 import type { Overlay } from '../../types/overlay';
 import type { DroppableCollectionReorderEvent } from '@react-types/shared';
 import { useAuth } from '../../hooks/useAuth';
+import { useGetProfile } from '../../hooks/users/useGetProfile';
 import router from '../router';
 import { useTemplateSelectionStore } from '../../stores/templateSelectionStore';
 import { useTemplateEditorStore, type TemplateEditorSnapshot } from '../../stores/templateEditorStore';
@@ -29,6 +31,11 @@ import { loadFonts } from '../../utils/loadFonts';
 import { FONT_OPTIONS } from '../../constants/fonts';
 import { useScreenshot } from 'use-react-screenshot';
 import { isVideoSource } from '../../utils/media';
+import IconClose from '../../assets/icons/ic_close_stroke_black.svg?react';
+import IconEdit from '../../assets/icons/ic_edit_stroke.svg?react';
+import IconTrash from '../../assets/icons/ic_trash_stroke.svg?react';
+import IconImage from '../../assets/icons/ic_image_stroke.svg?react';
+import IconLinkSmall from '../../assets/icons/ic_link_small.svg?react';
 
 
 const getTextDecorationValue = (underline?: boolean, strikethrough?: boolean) => {
@@ -218,6 +225,7 @@ const editTemplatesRoute = createRoute({
     const [viewportCenter, setViewportCenter] = useState({ x: 0, y: 0 });
     const [showMotionOptions, setShowMotionOptions] = useState(false);
     const [showStickerPickerSheet, setShowStickerPickerSheet] = useState(false);
+    const [isProfileLinkSheetOpen, setIsProfileLinkSheetOpen] = useState(false);
     const [isBackgroundLongPressing, setIsBackgroundLongPressing] = useState(false);
     const backgroundLongPressTimerRef = useRef<number | null>(null);
     const backgroundTouchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -434,6 +442,8 @@ const editTemplatesRoute = createRoute({
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [, setDidSave] = useState(false);
+    const [profileEditorMode, setProfileEditorMode] = useState<'home' | 'decorate'>('home');
+    const { data: profile } = useGetProfile(user?.id ?? '', Boolean(isProfileEditor && user?.id));
 
     useEffect(() => {
       setSaveError((current) => (current ? null : current));
@@ -919,6 +929,12 @@ const editTemplatesRoute = createRoute({
       [selectedTextId, setTextColorValue, updateTextStyle]
     );
 
+    const handleOpenProfilePreview = useCallback(() => {
+      const username = profile?.username;
+      if (!username) return;
+      router.navigate({ to: '/$username', params: { username } });
+    }, [profile?.username]);
+
     if (queryTemplateId && isEditingTemplateLoading) {
       return (
         <div className="flex h-full items-center justify-center text-sm text-slate-500">
@@ -961,15 +977,26 @@ const editTemplatesRoute = createRoute({
                     },
                   }
             }
-            rightAction={{
-              label: isProfileEditor ? '저장' : '공유',
-              onClick: handleSaveTemplate,
-              disabled: Boolean(editingOverlayId) || isSaving,
-              variant: isProfileEditor ? 'primary' : 'default',
-            }}
+            rightAction={
+              isProfileEditor && profileEditorMode === 'home'
+                ? undefined
+                : {
+                    label: isProfileEditor ? '저장' : '공유',
+                    onClick: handleSaveTemplate,
+                    disabled: Boolean(editingOverlayId) || isSaving,
+                    variant: isProfileEditor ? 'primary' : 'default',
+                  }
+            }
           />
         )}
-        <div ref={captureRef} className="inset-0 z-0 w-full h-full object-cover">
+        <div
+          ref={captureRef}
+          className={
+            isProfileEditor
+              ? 'absolute inset-x-0 bottom-0 top-[64px] z-0 overflow-hidden rounded-t-[32px] bg-[#F8F4DD]'
+              : 'absolute inset-0 z-0 h-full w-full object-cover'
+          }
+        >
           {previewImage && (
             <div className="inset-0 z-0 w-full h-full object-cover">
               {isVideoSource(previewImage) ? (
@@ -996,7 +1023,11 @@ const editTemplatesRoute = createRoute({
 
           <div
             ref={contentRef}
-            className="absolute left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)] top-[env(safe-area-inset-top)] bottom-[env(safe-area-inset-bottom)] overflow-hidden"
+            className={
+              isProfileEditor
+                ? 'absolute inset-0 overflow-hidden'
+                : 'absolute left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)] top-[env(safe-area-inset-top)] bottom-[env(safe-area-inset-bottom)] overflow-hidden'
+            }
           >
             {isEmptyState && (
               <EmptyState
@@ -1128,6 +1159,23 @@ const editTemplatesRoute = createRoute({
           onSelectSticker={handleSelectStickerAsset}
         />
 
+        {isProfileEditor && (
+          <ProfileTemplateLinkSheet
+            isOpen={isProfileLinkSheetOpen}
+            imageOverlays={imageOverlays}
+            onClose={() => setIsProfileLinkSheetOpen(false)}
+            onAddLink={() => {
+              setIsProfileLinkSheetOpen(false);
+              setShowStickerPickerSheet(true);
+            }}
+            onEditLink={(overlayId) => {
+              setIsProfileLinkSheetOpen(false);
+              handleOpenStickerSheet(overlayId);
+            }}
+            onDeleteLink={(overlayId) => handleRemoveImageFromSheet(overlayId)}
+          />
+        )}
+
         {showMotionOptions && (
           <AnimationSelector
             animationType={animationType}
@@ -1141,12 +1189,13 @@ const editTemplatesRoute = createRoute({
           />
         )}
         
-        {!shouldHideChrome && !showMotionOptions && !showStickerPickerSheet && !isStickerSheetOpen && !selectedTextId && (
+        {!shouldHideChrome && !showMotionOptions && !showStickerPickerSheet && !isStickerSheetOpen && !isProfileLinkSheetOpen && !selectedTextId && (
           <OverlayNavBar
             isOverlayFocused={false}
             showBackgroundOptions={showBackgroundOptions}
             isEmptyState={isEmptyState}
             profileMode={isProfileEditor}
+            profileEditorMode={profileEditorMode}
             onOpenBackgroundOptions={() => {
               setBackgroundOptionsSource('navbar');
               setShowBackgroundOptions(true);
@@ -1154,11 +1203,110 @@ const editTemplatesRoute = createRoute({
             onTriggerOverlaySelect={() => setShowStickerPickerSheet(true)}
             onTriggerImageSelect={triggerOverlaySelect}
             onAddTextOverlay={addTextOverlay}
+            onOpenProfileLinks={() => setIsProfileLinkSheetOpen(true)}
+            onOpenPreview={handleOpenProfilePreview}
+            onEnterDecorate={() => setProfileEditorMode('decorate')}
+            onOpenTemplates={() => router.navigate({ to: '/templates/select' })}
+            onOpenMotionOptions={() => setShowMotionOptions(true)}
           />
         )}
       </div>
     );
   },
 });
+
+function ProfileTemplateLinkSheet({
+  isOpen,
+  imageOverlays,
+  onClose,
+  onAddLink,
+  onEditLink,
+  onDeleteLink,
+}: {
+  isOpen: boolean;
+  imageOverlays: Array<Overlay & { type: 'image' }>;
+  onClose: () => void;
+  onAddLink: () => void;
+  onEditLink: (overlayId: string) => void;
+  onDeleteLink: (overlayId: string) => void;
+}) {
+  if (!isOpen) return null;
+
+  const linkedOverlays = imageOverlays.filter((overlay) => overlay.linkUrl);
+  const rows = linkedOverlays.length > 0 ? linkedOverlays : imageOverlays.slice(0, 5);
+
+  return (
+    <div className="fixed inset-0 z-[60]">
+      <button type="button" aria-label="링크 시트 닫기" className="absolute inset-0 bg-black/10" onClick={onClose} />
+      <section className="absolute inset-x-3 bottom-4 rounded-2xl bg-white pb-4 shadow-[0_4px_24px_rgba(0,0,0,0.22)]">
+        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-[#D9D9D9]" />
+        <header className="flex h-[58px] items-center justify-between border-b border-[#E8E8E8] px-4">
+          <h2 className="text-[18px] font-extrabold tracking-[-0.03em] text-[#111111]">링크</h2>
+          <button type="button" className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E9E9E9]" onClick={onClose} aria-label="닫기">
+            <IconClose className="h-4 w-4" aria-hidden />
+          </button>
+        </header>
+        <div className="max-h-[300px] overflow-y-auto px-4 py-3 scrollbar-none">
+          {rows.length === 0 ? (
+            <div className="flex h-[164px] flex-col items-center justify-center gap-3 text-center">
+              <IconImage className="h-12 w-12 opacity-20" aria-hidden />
+              <p className="text-[13px] font-medium text-[#777777]">링크를 연결할 스티커를 추가해주세요.</p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-[13px]">
+              {rows.map((overlay, index) => (
+                <div key={overlay.id} className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#E2E2E2] bg-[#F4F4F4]">
+                    {overlay.image ? (
+                      <img src={overlay.image} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <IconImage className="h-6 w-6 opacity-20" aria-hidden />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1">
+                      <p className="truncate text-[14px] font-bold leading-none text-[#111111]">
+                        {overlay.linkDescription || `이윤섭의 인스타그램 ${index ? index + 1 : ''}`}
+                      </p>
+                      <button type="button" onClick={() => onEditLink(overlay.id)} aria-label="링크 수정">
+                        <IconEdit className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
+                    <div className="mt-2 flex items-center gap-1">
+                      <p className="truncate text-[13px] font-medium leading-none text-[#333333]">
+                        {overlay.linkUrl || 'https://www.instagram.com/s...'}
+                      </p>
+                      <button type="button" onClick={() => onEditLink(overlay.id)} aria-label="URL 수정">
+                        <IconEdit className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-2">
+                    <button type="button" className="relative h-5 w-10 rounded-full bg-[#98F77C]" aria-label="링크 표시">
+                      <span className="absolute right-[2px] top-[2px] h-4 w-4 rounded-full bg-white shadow" />
+                    </button>
+                    <div className="flex gap-3">
+                      <button type="button" aria-label="링크 복사" onClick={() => navigator.clipboard?.writeText(overlay.linkUrl ?? '')}>
+                        <IconLinkSmall className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                      <button type="button" aria-label="링크 삭제" onClick={() => onDeleteLink(overlay.id)}>
+                        <IconTrash className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="px-4 pt-2">
+          <button type="button" className="h-12 w-full rounded-xl bg-[#A8FF80] text-[16px] font-bold text-[#111111]" onClick={onAddLink}>
+            링크 추가하기
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
 
 export default editTemplatesRoute;

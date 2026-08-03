@@ -36,6 +36,9 @@ export const useOnboardingStore = create<OnboardingState>()(
       togglePlatform: (platform) =>
         set((state) => {
           const exists = state.selectedPlatforms.some((item) => item.id === platform.id);
+          if (!exists && state.selectedPlatforms.length >= 5) {
+            return state;
+          }
           return {
             selectedPlatforms: exists
               ? state.selectedPlatforms.filter((item) => item.id !== platform.id)

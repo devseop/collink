@@ -32,34 +32,34 @@ export default function AuthPage({
         aria-label="홈으로 이동"
         onClick={() => navigate({ to: '/', search: {} })}
       >
-        <IconLogo className="h-5 w-auto" aria-hidden />
+        <IconLogo className="h-[28px] w-auto" aria-hidden />
       </button>
 
       <section className="flex min-h-0 flex-1 flex-col items-center pt-[76px] text-center">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-[24px] font-bold leading-[1.25] text-[#171717]">{title}</h1>
-          <p className="text-[13px] leading-5 text-[#8A8A8A]">{description}</p>
+        <div>
+          <h1 className="text-[28px] font-extrabold leading-[1.25] tracking-[-0.03em] text-[#222222]">{title}</h1>
+          <p className="mt-[24px] text-[15px] font-medium leading-none text-[#777777]">{description}</p>
         </div>
 
-        <div className="flex min-h-0 flex-1 items-center justify-center py-8">
+        <div className="mt-[68px] flex justify-center">
           <img
             src={image}
             alt={imageAlt}
-            className="max-h-[250px] w-full max-w-[300px] object-contain"
+            className="h-[220px] w-[280px] object-contain"
           />
         </div>
 
-        <div className="w-full pb-[calc(env(safe-area-inset-bottom)+8px)]">
+        <div className="mt-[55px] w-full">
           <button
             type="button"
-            className="ios-squircle flex min-h-12 w-full items-center justify-center gap-3 border border-[#E7E7E7] bg-white px-4 py-3 disabled:cursor-wait disabled:opacity-60"
+            className="ios-squircle flex h-12 w-full items-center justify-center gap-3 border border-[#DDDDDD] bg-white px-4 disabled:cursor-wait disabled:opacity-60"
             disabled={isLoading}
             onClick={() => signIn('google')}
           >
             <img src={IconGoogle} alt="" className="h-5 w-5" />
             <span className="text-[14px] font-semibold leading-none text-[#222222]">{googleLabel}</span>
           </button>
-          <div className="mt-4 text-center text-[12px] leading-5 text-[#8A8A8A]">{footer}</div>
+          <div className="mt-[38px] text-center text-[12px] font-medium leading-none text-[#9A9A9A]">{footer}</div>
         </div>
       </section>
     </main>

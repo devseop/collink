@@ -27,6 +27,14 @@ export const PLATFORM_LOGOS: Record<string, string> = {
   twitter: IconTwitter,
   threads: IconThreads,
   youtube: IconYoutube,
+  facebook: IconLink,
+  website: IconLink,
+  link: IconLink,
+  chzzk: IconLink,
+  soop: IconLink,
+  spotify: IconLink,
+  'apple-music': IconLink,
+  soundcloud: IconLink,
   email: IconMail,
 };
 
@@ -42,11 +50,12 @@ const FALLBACK_PLATFORMS: PlatformRow[] = [
   { id: '00000000-0000-4000-8000-000000000004', platform_name: '스레드', platform_logo: 'threads' },
   { id: '00000000-0000-4000-8000-000000000005', platform_name: '페이스북', platform_logo: 'facebook' },
   { id: '00000000-0000-4000-8000-000000000006', platform_name: 'X', platform_logo: 'x' },
-  { id: '00000000-0000-4000-8000-000000000007', platform_name: '핀터레스트', platform_logo: 'pinterest' },
+  { id: '00000000-0000-4000-8000-000000000011', platform_name: '웹사이트', platform_logo: 'website' },
+  { id: '00000000-0000-4000-8000-000000000012', platform_name: '치지직', platform_logo: 'chzzk' },
+  { id: '00000000-0000-4000-8000-000000000013', platform_name: '숲', platform_logo: 'soop' },
+  { id: '00000000-0000-4000-8000-000000000014', platform_name: '스포티파이', platform_logo: 'spotify' },
   { id: '00000000-0000-4000-8000-000000000008', platform_name: 'Apple Music', platform_logo: 'apple-music' },
   { id: '00000000-0000-4000-8000-000000000009', platform_name: '사운드클라우드', platform_logo: 'soundcloud' },
-  { id: '00000000-0000-4000-8000-000000000010', platform_name: '이메일', platform_logo: 'email' },
-  { id: '00000000-0000-4000-8000-000000000011', platform_name: '웹사이트', platform_logo: 'link' },
 ];
 
 const mapPlatform = (row: PlatformRow): Platform => ({
