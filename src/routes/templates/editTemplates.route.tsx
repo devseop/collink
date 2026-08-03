@@ -22,8 +22,10 @@ import OverlayEditModal from './components/OverlayEditModal';
 import BackgroundOptionsModal from './components/BackgroundOptionsModal';
 import OverlayNavBar from './components/OverlayNavBar';
 import StickerPickerSheet from './components/StickerPickerSheet';
+import TemplatePickerSheet from './components/TemplatePickerSheet';
 import { useOverlaySelectionState } from '../../hooks/templates/useOverlaySelectionState';
 import { useGetTemplateById } from '../../hooks/templates/useGetTemplateById';
+import { useDefaultTemplates } from '../../hooks/useDefaultTemplates';
 import { mapOverlayToTemplateItem, mapTemplateToEditorState } from '../../utils/editorOverlayMapper';
 import AnimationSelector from './components/AnimationSelector';
 import { safeRandomUUID } from '../../utils/random';
@@ -196,6 +198,7 @@ const editTemplatesRoute = createRoute({
     const queryTemplateId = isInvalidTemplateId ? undefined : templateId;
     const editorDateTitle = useMemo(() => formatEditorDateTitle(), []);
     const selectedTemplate = useTemplateSelectionStore((state) => state.selectedTemplate);
+    const setSelectedTemplate = useTemplateSelectionStore((state) => state.setSelectedTemplate);
     const queryClient = useQueryClient();
     const setDraft = useTemplateEditorStore((state) => state.setDraft);
     const replaceDraft = useTemplateEditorStore((state) => state.replaceDraft);
@@ -225,7 +228,9 @@ const editTemplatesRoute = createRoute({
     const [viewportCenter, setViewportCenter] = useState({ x: 0, y: 0 });
     const [showMotionOptions, setShowMotionOptions] = useState(false);
     const [showStickerPickerSheet, setShowStickerPickerSheet] = useState(false);
+    const [showTemplateOptions, setShowTemplateOptions] = useState(false);
     const [isProfileLinkSheetOpen, setIsProfileLinkSheetOpen] = useState(false);
+    const { templates: defaultTemplates, isLoading: areDefaultTemplatesLoading } = useDefaultTemplates();
     const [isBackgroundLongPressing, setIsBackgroundLongPressing] = useState(false);
     const backgroundLongPressTimerRef = useRef<number | null>(null);
     const backgroundTouchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -299,16 +304,18 @@ const editTemplatesRoute = createRoute({
       overlayCameraInputRef,
       handleBackgroundChange,
       handleOverlayChange,
+      selectBackgroundFile,
+      addOverlayFile,
       addTextOverlay,
       addImageOverlayFromUrl,
       updateTextOverlay,
       removeOverlay,
+      duplicateOverlay,
       handleOverlayMouseDown,
       handleOverlayTouchStart,
       draggingOverlayId,
       triggerBackgroundSelect,
       triggerOverlaySelect,
-      triggerOverlayCameraSelect,
       editingOverlayId,
       startEditingTextOverlay,
       finishEditingTextOverlay,
@@ -317,7 +324,6 @@ const editTemplatesRoute = createRoute({
       setBackgroundColor,
       setIsBackgroundColored,
       resetBackgroundImage,
-      selectBackgroundImageUrl,
       updateImageRotation,
       updateTextStyle,
       updateImageScalePercent,
@@ -456,17 +462,13 @@ const editTemplatesRoute = createRoute({
       setSelectedTextId,
       selectedImageOverlay,
       selectedTextOverlay,
-      isTextModalFloating,
       linkInputValue,
       setLinkInputValue,
       linkDescriptionInputValue,
       setLinkDescriptionInputValue,
       setIsLinkInputFocused,
-      showTextColorPicker,
-      setShowTextColorPicker,
       textColorValue,
       setTextColorValue,
-      keyboardInset,
       handleBackgroundPointerDown,
     } = useOverlaySelectionState({
       overlays,
@@ -719,13 +721,6 @@ const editTemplatesRoute = createRoute({
         setBackgroundColor(color);
       },
       [resetBackgroundImage, setBackgroundColor, setIsBackgroundColored]
-    );
-
-    const handleSelectTexture = useCallback(
-      (imageUrl: string) => {
-        selectBackgroundImageUrl(imageUrl);
-      },
-      [selectBackgroundImageUrl]
     );
 
     const handleSelectStickerAsset = useCallback(
@@ -1069,6 +1064,7 @@ const editTemplatesRoute = createRoute({
               onOpenImageEdit={handleOpenStickerSheet}
               getTextDecorationValue={getTextDecorationValue}
               getTextBoxStyles={getTextBoxStyles}
+              onDuplicateOverlay={duplicateOverlay}
             />
           </div>
         </div>
@@ -1118,8 +1114,6 @@ const editTemplatesRoute = createRoute({
           imageOverlays={imageOverlays}
           selectedImageId={selectedImageId}
           editingOverlayId={editingOverlayId}
-          isTextModalFloating={isTextModalFloating}
-          keyboardInset={keyboardInset}
           linkInputValue={linkInputValue}
           setLinkInputValue={setLinkInputValue}
           linkDescriptionInputValue={linkDescriptionInputValue}
@@ -1134,8 +1128,6 @@ const editTemplatesRoute = createRoute({
           moveDown={moveDown}
           canMoveImageUp={canMoveImageUp}
           canMoveImageDown={canMoveImageDown}
-          showTextColorPicker={showTextColorPicker}
-          setShowTextColorPicker={setShowTextColorPicker}
           textColorValue={textColorValue}
           handleTextColorChange={handleTextColorChange}
           handleTextStyleChange={handleTextStyleChange}
@@ -1145,18 +1137,41 @@ const editTemplatesRoute = createRoute({
           showBackgroundOptions={showBackgroundOptions}
           setShowBackgroundOptions={setShowBackgroundOptions}
           setBackgroundOptionsSource={setBackgroundOptionsSource}
-          triggerBackgroundSelect={triggerBackgroundSelect}
+          previewImage={previewImage}
           colorPickerValue={colorPickerValue}
           handleSelectColor={handleSelectColor}
-          handleSelectTexture={handleSelectTexture}
+          selectBackgroundFile={selectBackgroundFile}
         />
 
         <StickerPickerSheet
           isOpen={showStickerPickerSheet}
           onOpenChange={setShowStickerPickerSheet}
-          onCamera={triggerOverlayCameraSelect}
-          onUpload={triggerOverlaySelect}
+          onSelectFile={addOverlayFile}
           onSelectSticker={handleSelectStickerAsset}
+        />
+
+        <TemplatePickerSheet
+          isOpen={showTemplateOptions}
+          templates={defaultTemplates}
+          isLoading={areDefaultTemplatesLoading}
+          onOpenChange={setShowTemplateOptions}
+          onSelect={(template) => {
+            const editorState = mapTemplateToEditorState(template);
+            setSelectedTemplate(template);
+            replaceDraft(
+              {
+                backgroundImageUrl: editorState.backgroundImageUrl,
+                backgroundFile: null,
+                backgroundColor: editorState.backgroundColor,
+                isBackgroundColored: editorState.isBackgroundColored,
+                overlays: editorState.overlays.map((overlay) => ({ ...overlay })),
+                animationType: template.animationType ?? 'default',
+              },
+              template.id ?? null
+            );
+            setAnimationType(template.animationType ?? 'default');
+            setShowTemplateOptions(false);
+          }}
         />
 
         {isProfileEditor && (
@@ -1189,7 +1204,7 @@ const editTemplatesRoute = createRoute({
           />
         )}
         
-        {!shouldHideChrome && !showMotionOptions && !showStickerPickerSheet && !isStickerSheetOpen && !isProfileLinkSheetOpen && !selectedTextId && (
+        {!shouldHideChrome && !showMotionOptions && !showStickerPickerSheet && !showTemplateOptions && !isStickerSheetOpen && !isProfileLinkSheetOpen && !selectedTextId && (
           <OverlayNavBar
             isOverlayFocused={false}
             showBackgroundOptions={showBackgroundOptions}
@@ -1206,7 +1221,7 @@ const editTemplatesRoute = createRoute({
             onOpenProfileLinks={() => setIsProfileLinkSheetOpen(true)}
             onOpenPreview={handleOpenProfilePreview}
             onEnterDecorate={() => setProfileEditorMode('decorate')}
-            onOpenTemplates={() => router.navigate({ to: '/templates/select' })}
+            onOpenTemplates={() => setShowTemplateOptions(true)}
             onOpenMotionOptions={() => setShowMotionOptions(true)}
           />
         )}

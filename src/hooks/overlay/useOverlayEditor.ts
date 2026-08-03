@@ -129,6 +129,8 @@ export function useOverlayEditor(options: UseOverlayEditorOptions = {}) {
     triggerBackgroundSelect,
     triggerOverlaySelect,
     triggerOverlayCameraSelect,
+    selectBackgroundFile,
+    addOverlayFile,
   } = useOverlayFiles({
     maxOverlays,
     setPreviewImage,
@@ -148,7 +150,7 @@ export function useOverlayEditor(options: UseOverlayEditorOptions = {}) {
         text: initialText,
         fontSize: 18,
         fontWeight: 600,
-        fontFamily: 'classic',
+        fontFamily: 'Pretendard',
         textColor: '#222222',
         boxStyle: 0,
         rotation: 0,
@@ -222,6 +224,24 @@ export function useOverlayEditor(options: UseOverlayEditorOptions = {}) {
     setOverlays((prev) => prev.filter((overlay) => overlay.id !== overlayId));
     setEditingOverlayId((current) => (current === overlayId ? null : current));
   }, []);
+
+  const duplicateOverlay = useCallback((overlayId: string) => {
+    setOverlays((prev) => {
+      if (prev.length >= maxOverlays) return prev;
+      const source = prev.find((overlay) => overlay.id === overlayId);
+      if (!source) return prev;
+      const duplicate = {
+        ...source,
+        id: safeRandomUUID(),
+        x: source.x + 16,
+        y: source.y + 16,
+      } as Overlay;
+      if (duplicate.type === 'image') {
+        setLastAddedImageOverlayId(duplicate.id);
+      }
+      return [...prev, duplicate];
+    });
+  }, [maxOverlays]);
 
   const { handleOverlayMouseDown, handleOverlayTouchStart, draggingOverlayId } = useOverlayDrag({
     overlays,
@@ -367,10 +387,13 @@ export function useOverlayEditor(options: UseOverlayEditorOptions = {}) {
     overlayCameraInputRef,
     handleBackgroundChange,
     handleOverlayChange,
+    selectBackgroundFile,
+    addOverlayFile,
     addTextOverlay,
     addImageOverlayFromUrl,
     updateTextOverlay,
     removeOverlay,
+    duplicateOverlay,
     handleOverlayMouseDown,
     handleOverlayTouchStart,
     draggingOverlayId,
