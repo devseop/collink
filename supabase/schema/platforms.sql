@@ -41,16 +41,21 @@ values
   ('00000000-0000-4000-8000-000000000004', '스레드', 'threads', 4),
   ('00000000-0000-4000-8000-000000000005', '페이스북', 'facebook', 5),
   ('00000000-0000-4000-8000-000000000006', 'X', 'x', 6),
-  ('00000000-0000-4000-8000-000000000007', '핀터레스트', 'pinterest', 7),
-  ('00000000-0000-4000-8000-000000000008', 'Apple Music', 'apple-music', 8),
-  ('00000000-0000-4000-8000-000000000009', '사운드클라우드', 'soundcloud', 9),
-  ('00000000-0000-4000-8000-000000000010', '이메일', 'email', 10),
-  ('00000000-0000-4000-8000-000000000011', '웹사이트', 'link', 11)
+  ('00000000-0000-4000-8000-000000000011', '웹사이트', 'website', 7),
+  ('00000000-0000-4000-8000-000000000012', '치지직', 'chzzk', 8),
+  ('00000000-0000-4000-8000-000000000013', '숲', 'soop', 9),
+  ('00000000-0000-4000-8000-000000000014', '스포티파이', 'spotify', 10),
+  ('00000000-0000-4000-8000-000000000008', 'Apple Music', 'apple-music', 11),
+  ('00000000-0000-4000-8000-000000000009', '사운드클라우드', 'soundcloud', 12)
 on conflict (id) do update set
   platform_name = excluded.platform_name,
   platform_logo = excluded.platform_logo,
   sort_order = excluded.sort_order,
   is_active = true;
+
+update public.platforms
+set is_active = false
+where platform_logo in ('pinterest', 'email');
 
 alter table public.profile_links
   add column if not exists platform_id uuid references public.platforms(id);

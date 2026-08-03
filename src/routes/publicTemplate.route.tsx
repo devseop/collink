@@ -9,9 +9,7 @@ import { useGetPublishedTemplateByUser } from '../hooks/templates/useGetPublishe
 import { useGetProfileByUsername } from '../hooks/users/useGetProfile';
 import { useGetProfileLinks } from '../hooks/users/useProfileLinks';
 import { getCurrentHostname, isAuthBypassEnabled } from '../utils/authBypass';
-import IconHome from '../assets/icons/ic_home_filled.svg?react';
-import IconList from '../assets/icons/ic_listed_stroke.svg?react';
-import IconTemplate from '../assets/icons/ic_template_filled.svg?react';
+import IconArrowLeft from '../assets/icons/ic_arrow_left.svg?react';
 import IconLinkWhite from '../assets/icons/ic_link_stroke_white.svg?react';
 import { LinkTooltip } from '../components/Tooltip';
 import MockBackground from '../assets/mocking_img.png';
@@ -183,7 +181,7 @@ const publicTemplateRoute = createRoute({
     const [isAnimationActive, setIsAnimationActive] = useState(false);
     const [viewportCenter, setViewportCenter] = useState({ x: 0, y: 0 });
     const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
-    const [showLinkList, setShowLinkList] = useState(false);
+    const [showLinkList] = useState(false);
     const [openLinkKey, setOpenLinkKey] = useState<string | number | null>(null);
     const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -375,19 +373,28 @@ const publicTemplateRoute = createRoute({
 
     return (
       <div
-        className="relative min-h-[100dvh] w-full overflow-hidden bg-[#000]"
+        className="relative min-h-[100dvh] w-full overflow-hidden bg-white"
         onClick={() => setOpenLinkKey(null)}
       >
-        <div className="fixed inset-x-0 top-0 z-50 flex justify-between pl-[calc(env(safe-area-inset-left)+1.25rem)] pr-[calc(env(safe-area-inset-right)+1.25rem)] pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-5">
-          <button onClick={() => navigate({ to: '/', search: {} })} className='w-10 h-10 bg-white/70 backdrop-blur-sm rounded-full flex items-center justify-center'>
-            <IconHome className="w-[22px] h-[22px] text-black" />
+        <div className="fixed inset-x-0 top-0 z-50 flex h-[64px] items-center justify-between bg-white px-5 pt-[env(safe-area-inset-top)]">
+          <button onClick={() => navigate({ to: '/', search: {} })} className="flex h-9 w-9 items-center justify-center" aria-label="뒤로가기">
+            <IconArrowLeft className="h-5 w-5 text-black" aria-hidden />
           </button>
-          <button onClick={() => setShowLinkList((prev) => !prev)} className='w-10 h-10 bg-white/70 backdrop-blur-sm rounded-full flex items-center justify-center'>
-            {showLinkList ? <IconTemplate className="w-[22px] h-[22px] text-black" /> : <IconList className="w-[22px] h-[22px] text-black" />}
+          <p className="absolute left-1/2 -translate-x-1/2 text-[16px] font-semibold leading-none text-[#111111]">
+            linkku.us/{username}
+          </p>
+          <button
+            type="button"
+            onClick={() => window.open(window.location.href, '_blank', 'noopener,noreferrer')}
+            className="flex h-9 w-9 items-center justify-center text-[26px] font-medium leading-none text-[#111111]"
+            aria-label="새 창으로 열기"
+          >
+            ↗
           </button>
         </div>
         {resolvedTemplate && (
           <>
+            <div className="absolute inset-x-0 bottom-0 top-[64px] overflow-hidden rounded-t-[32px] bg-[#F8F4DD]">
             {resolvedTemplate.isBackgroundColored && resolvedTemplate.backgroundColor ? (
               <div className="absolute inset-0" style={{ backgroundColor: resolvedTemplate.backgroundColor }} />
             ) : resolvedTemplate.backgroundImageUrl ? (
@@ -414,7 +421,7 @@ const publicTemplateRoute = createRoute({
 
             <div
               ref={containerRef}
-              className="absolute left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)] top-[env(safe-area-inset-top)] bottom-[env(safe-area-inset-bottom)]"
+              className="absolute inset-0"
             >
               <div className="absolute inset-0 overflow-hidden">
                 {!showLinkList &&
@@ -518,6 +525,7 @@ const publicTemplateRoute = createRoute({
                     );
                   })}
               </div>
+            </div>
             </div>
             {showLinkList && <LinkList items={linkListItems} onOpen={openLink} />}
           </>

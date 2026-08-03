@@ -27,11 +27,13 @@ import { getCurrentHostname, isAuthBypassEnabled, previewUser } from '../../util
 
 import type { ProfileLink, ProfileLinkType } from '../../api/profileLinksAPI';
 
-// import IconBell from '../../assets/icons/ic_bell.svg?react';
+import IconBell from '../../assets/icons/ic_bell.svg?react';
 import IconSettings from '../../assets/icons/ic_settings_stroke.svg?react';
 import IconMoreStroke from '../../assets/icons/ic_more_stroke.svg?react';
 import IconAdd from '../../assets/icons/ic_add_stroke.svg?react';
 import IconLogout from '../../assets/icons/ic_logout_stroke_colored.svg?react';
+import IconLinkSmall from '../../assets/icons/ic_link_small.svg?react';
+import IconImage from '../../assets/icons/ic_image_stroke.svg?react';
 
 const PLATFORM_TYPE_MAP: Record<string, ProfileLinkType> = {
   instagram: 'instagram',
@@ -163,7 +165,7 @@ const usersProfileRoute = createRoute({
             logoSrc: link.platformLogo,
             link,
           }))
-        : snsList.slice(0, 3).map((sns) => ({
+        : snsList.slice(0, 4).map((sns) => ({
             ...sns,
             link:
               profileLinks.find((link) =>
@@ -243,7 +245,7 @@ const usersProfileRoute = createRoute({
     };
 
     const renderSnsButtons = () => (
-      <div className="flex flex-row gap-1 items-center">
+      <div className="flex flex-row gap-2 items-center">
         {visibleSns.map((sns) => {
           const isDisabled = !sns.link?.url || !sns.link.isActive;
           const disabledClassName = isDisabled ? 'opacity-20 cursor-not-allowed' : '';
@@ -252,16 +254,16 @@ const usersProfileRoute = createRoute({
             <button
               key={sns.platformId ?? sns.type ?? sns.name}
               type="button"
-              className={`p-1 ${disabledClassName}`}
+              className={`flex h-5 w-5 items-center justify-center ${disabledClassName}`}
               disabled={isDisabled}
               onClick={() => {
                 handleOpenSnsLink(sns.link);
               }}
             >
               {sns.logoSrc ? (
-                <img src={sns.logoSrc} alt="" className="h-6 w-6 object-contain" draggable={false} />
+                <img src={sns.logoSrc} alt="" className="h-5 w-5 object-contain" draggable={false} />
               ) : (
-                <span className="block h-6 w-6 rounded-full bg-[#EDEDED]" aria-hidden />
+                <span className="block h-5 w-5 rounded-full bg-[#EDEDED]" aria-hidden />
               )}
             </button>
           );
@@ -270,9 +272,9 @@ const usersProfileRoute = createRoute({
           type="button"
           aria-label="SNS 링크 설정 열기"
           onClick={openSnsSheet}
-          className="m-1 p-1 bg-[#E5E5E5] rounded-full flex items-center justify-center"
+          className="flex h-5 w-5 items-center justify-center rounded-full bg-[#E5E5E5]"
         >
-          <IconAdd className="w-4 h-4" aria-hidden />
+          <IconAdd className="h-[13px] w-[13px]" aria-hidden />
         </button>
       </div>
     );
@@ -302,20 +304,17 @@ const usersProfileRoute = createRoute({
     }, [toast, navigate, showToast, userId]);
 
     return (
-      <div className="flex flex-col gap-7 pb-8">
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-row justify-between items-center">
-            <div className="flex flex-row gap-3 items-center">
-              {avatarUrl ? <img src={avatarUrl} className='w-12 h-12 rounded-full object-cover' alt="Profile" /> : <div className="w-12 h-12 rounded-full bg-[#F0F0F0]" aria-hidden />}
-              <div className="flex flex-col gap-[7px]">
-                <p className="text-2xl font-bold leading-none">{displayName || username || 'linkku'}</p>
-                <p className="text-sm text-[#6e6e6e]">linkku.us/{username}</p>
-              </div>
-            </div>
+      <div className="flex flex-col pb-8">
+        <header className="flex h-12 items-center justify-between">
+          <h1 className="text-[22px] font-extrabold tracking-[-0.03em] text-[#111111]">내 링꾸</h1>
+          <div className="flex items-center gap-4">
+            <button type="button" aria-label="알림" className="flex h-8 w-8 items-center justify-center">
+              <IconBell className="h-6 w-6" aria-hidden />
+            </button>
             <MenuTrigger>
               <Button
                 aria-label="설정"
-                className="flex items-center justify-center rounded-full p-1 outline-none focus-visible:ring-2 focus-visible:ring-black/20"
+                className="flex h-8 w-8 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-black/20"
               >
                 <IconSettings className="w-6 h-6" aria-hidden />
               </Button>
@@ -354,26 +353,44 @@ const usersProfileRoute = createRoute({
               </Popover>
             </MenuTrigger>
           </div>
-        {renderSnsButtons()}
-        {bio && <p className="text-sm leading-relaxed text-[#4B4B4B]">{bio}</p>}
-        </div>
-        <button className="w-full rounded-xl flex flex-row gap-2 px-4 py-3 bg-[#B1FF8D] items-center justify-center transition-transform active:scale-[0.99]" onClick={handleGoToNewTemplate}>
-          <IconAdd className="w-5 h-5" aria-hidden />
-          <span className="text-base text-black font-semibold">새 템플릿 만들기</span>
+        </header>
+
+        <section className="mt-[28px] flex items-start justify-between">
+          <div className="min-w-0 pt-1">
+            <p className="text-[15px] font-bold leading-none text-[#111111]">{displayName || username || '윤섭'}</p>
+            <div className="mt-[9px] flex items-center gap-1.5">
+              <p className="text-[12px] font-medium leading-none text-[#777777]">linkku.us/{username || 'spzycozy'}</p>
+              <IconLinkSmall className="h-3 w-3 text-[#111111]" aria-hidden />
+            </div>
+            <div className="mt-[14px]">{renderSnsButtons()}</div>
+            {bio && <p className="mt-3 text-[13px] leading-relaxed text-[#4B4B4B]">{bio}</p>}
+          </div>
+          {avatarUrl ? (
+            <img src={avatarUrl} className="h-[72px] w-[72px] shrink-0 rounded-full object-cover" alt="Profile" />
+          ) : (
+            <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-[#202020] text-[32px]" aria-hidden>
+              👨🏻‍💻
+            </div>
+          )}
+        </section>
+
+        <button className="mt-[50px] flex h-[53px] w-full flex-row items-center justify-center gap-2 rounded-xl bg-[#A8FF80] px-4 transition-transform active:scale-[0.99]" onClick={handleGoToNewTemplate}>
+          <IconAdd className="h-7 w-7" aria-hidden />
+          <span className="text-[16px] font-bold text-black">새 템플릿 만들기</span>
         </button>
         {(templates ?? []).length === 0 && (
-          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#D8D8D8] bg-[#FAFAFA] px-6 text-center">
+          <div className="mt-6 flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#D8D8D8] bg-[#FAFAFA] px-6 text-center">
             <p className="text-base font-semibold text-[#222222]">아직 만든 템플릿이 없어요.</p>
             <p className="text-sm leading-relaxed text-[#777777]">첫 템플릿을 만들면 프로필 링크에서 바로 사용할 수 있어요.</p>
           </div>
         )}
-        <div className='grid grid-cols-2 gap-5'>
+        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6">
           {(templates ?? []).map((template) => (
             <div className="w-full" key={template.id}>
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-[13px]">
                 <button
                   type="button"
-                  className="relative h-[344px] w-full overflow-hidden rounded-xl bg-[#F0F0F0] text-left shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-transform active:scale-[0.99]"
+                  className="relative aspect-[190/286] w-full overflow-hidden rounded-xl bg-[#F1F1F1] text-left shadow-[0_1px_0_rgba(0,0,0,0.04)] transition-transform active:scale-[0.99]"
                   onClick={() => handleEditTemplate(template.id)}
                 >
                   {template.thumbnailUrl || template.backgroundImageUrl ? (
@@ -385,7 +402,9 @@ const usersProfileRoute = createRoute({
                   ) : template.isBackgroundColored && template.backgroundColor ? (
                     <div className="h-full w-full" style={{ backgroundColor: template.backgroundColor }} />
                   ) : (
-                    <div className="h-full w-full bg-[#F0F0F0]" aria-hidden />
+                    <div className="flex h-full w-full items-center justify-center bg-[#F1F1F1]" aria-hidden>
+                      <IconImage className="h-[104px] w-[104px] opacity-20" />
+                    </div>
                   )}
                   <span className={`absolute right-2 top-2 rounded-full px-2 py-1 text-[10px] font-semibold ${
                     template.isPublished ? 'bg-[#B1FF8D] text-black' : 'bg-white/90 text-[#666666]'
@@ -393,8 +412,8 @@ const usersProfileRoute = createRoute({
                     {template.isPublished ? '게시중' : '초안'}
                   </span>
                 </button>
-                <div className="flex flex-row px-2 justify-between items-center">
-                  <span className="text-sm text-black font-regular">
+                <div className="flex flex-row justify-between px-3 items-center">
+                  <span className="text-[14px] font-medium text-black">
                     {formatDate(template.createdAt)}
                   </span>
                   <div className="relative" ref={openMenuId === template.id ? menuRootRef : null}>

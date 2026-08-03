@@ -63,13 +63,31 @@ const Header = ({
   };
 
   const handleCancel = () => setIsModalOpen(false);
+  const isProfileStyleHeader = Boolean(title && !templateTabs);
 
   return (
     <>
-      <div className="fixed inset-x-0 top-0 z-50 flex items-center justify-between pl-[calc(env(safe-area-inset-left)+1.25rem)] pr-[calc(env(safe-area-inset-right)+1.25rem)] pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-5">
-        <button onClick={handleGoBack} aria-label="이전으로 이동" className="w-10 h-10 bg-white/70 rounded-full backdrop-blur-sm flex items-center justify-center">
-          <IconArrowLeft className="w-5 h-5" aria-hidden />
-        </button>
+      <div
+        className={`fixed inset-x-0 top-0 z-50 flex items-center justify-between pl-[calc(env(safe-area-inset-left)+1.25rem)] pr-[calc(env(safe-area-inset-right)+1rem)] pt-[calc(env(safe-area-inset-top)+1rem)] pb-4 ${
+          isProfileStyleHeader ? 'bg-white' : ''
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            onClick={handleGoBack}
+            aria-label="이전으로 이동"
+            className={`flex h-9 w-9 items-center justify-center ${
+              isProfileStyleHeader ? 'rounded-none bg-transparent' : 'rounded-full bg-white/70 backdrop-blur-sm'
+            }`}
+          >
+            <IconArrowLeft className="w-5 h-5" aria-hidden />
+          </button>
+          {isProfileStyleHeader && (
+            <p className="truncate text-[21px] font-extrabold leading-none tracking-[-0.03em] text-[#111111]">
+              {title}
+            </p>
+          )}
+        </div>
         {templateTabs ? (
           <Tabs
             selectedKey={templateTabs.selectedKey}
@@ -89,7 +107,7 @@ const Header = ({
               </Tab>
             </TabList>
           </Tabs>
-        ) : title ? (
+        ) : title && !isProfileStyleHeader ? (
           <p className="absolute left-1/2 -translate-x-1/2 text-[16px] font-extrabold leading-none text-[#222222]">
             {title}
           </p>
