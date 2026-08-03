@@ -81,6 +81,7 @@ type OverlayCanvasProps = {
   startTransform: (event: ReactMouseEvent | ReactTouchEvent, overlay: Overlay, mode: 'rotate' | 'scale') => void;
   draggingOverlayId?: string | null;
   onOpenImageEdit?: (overlayId: string) => void;
+  onDuplicateOverlay?: (overlayId: string) => void;
   getTextDecorationValue: (underline?: boolean, strikethrough?: boolean) => string;
   getTextBoxStyles: (color: string, boxStyle?: number) => TextBoxStyles;
 };
@@ -107,6 +108,7 @@ export default function OverlayCanvas({
   startTransform,
   draggingOverlayId,
   onOpenImageEdit,
+  onDuplicateOverlay,
   getTextDecorationValue,
   getTextBoxStyles,
 }: OverlayCanvasProps) {
@@ -243,6 +245,12 @@ export default function OverlayCanvas({
                       value={overlay.text}
                       onChange={(event) => updateTextOverlay(overlay.id, event.target.value)}
                       onBlur={() => finishEditingTextOverlay()}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') {
+                          event.preventDefault();
+                          finishEditingTextOverlay();
+                        }
+                      }}
                       onMouseDown={(event) => event.stopPropagation()}
                       className="bg-transparent text-center focus:outline-none touch-manipulation"
                       style={{
@@ -304,9 +312,9 @@ export default function OverlayCanvas({
                   />
                 </div>
               )}
-              {isSelected && !isDragging && (
+              {isSelected && !isDragging && !isEditing && (
                 <div className="pointer-events-none absolute inset-0 z-30">
-                  <button
+                  {!isText && <button
                     type="button"
                     onMouseDown={(event) => {
                       event.preventDefault();
@@ -324,7 +332,7 @@ export default function OverlayCanvas({
                     aria-label="요소 제거"
                   >
                     <IconClose className="h-[14px] w-[14px]" aria-hidden />
-                  </button>
+                  </button>}
                   {!isText ? (
                     <button
                       type="button"
@@ -346,29 +354,44 @@ export default function OverlayCanvas({
                       <IconEdit className="h-4 w-4" aria-hidden />
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      onMouseDown={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                      }}
-                      onTouchStart={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                      }}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        startEditingTextOverlay(overlay.id);
-                        onSelectText(overlay.id);
-                      }}
-                      className="pointer-events-auto absolute -bottom-1.5 -left-1.5 z-30 flex h-7 w-7 -translate-x-1/2 translate-y-1/2 items-center justify-center rounded-full bg-[#98FF7C]"
-                      aria-label="텍스트 편집"
-                    >
-                      <IconEdit className="h-4 w-4" aria-hidden />
-                    </button>
+                    <div className="pointer-events-auto absolute left-1/2 top-full z-40 mt-4 flex h-10 -translate-x-1/2 items-center gap-4 rounded-2xl bg-white px-4 shadow-[0_2px_10px_rgba(0,0,0,0.18)]">
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onDuplicateOverlay?.(overlay.id);
+                        }}
+                        className="relative h-5 w-5"
+                        aria-label="텍스트 복제"
+                      >
+                        <span className="absolute left-0 top-1 h-3.5 w-3.5 border-2 border-[#111111]" />
+                        <span className="absolute left-1.5 top-0 h-3.5 w-3.5 border-2 border-[#111111] bg-white" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          startEditingTextOverlay(overlay.id);
+                          onSelectText(overlay.id);
+                        }}
+                        aria-label="텍스트 편집"
+                      >
+                        <IconEdit className="h-5 w-5" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleRemoveOverlayElement(overlay.id);
+                        }}
+                        aria-label="텍스트 삭제"
+                      >
+                        <IconClose className="h-5 w-5 text-[#FF4F4F]" aria-hidden />
+                      </button>
+                    </div>
                   )}
                   <>
-                    <button
+                    {!isText && <button
                       type="button"
                       onMouseDown={(event) => startTransform(event, overlay, 'rotate')}
                       onTouchStart={(event) => startTransform(event, overlay, 'rotate')}
@@ -376,7 +399,7 @@ export default function OverlayCanvas({
                       aria-label="요소 회전"
                     >
                       <IconRotate className="h-4 w-4" aria-hidden />
-                    </button>
+                    </button>}
                     <button
                       type="button"
                       onMouseDown={(event) => startTransform(event, overlay, 'scale')}

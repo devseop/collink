@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Dialog, Modal, ModalOverlay } from 'react-aria-components';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
+import IconClose from '../assets/icons/ic_close_stroke_black.svg?react';
+import IconArrowLeft from '../assets/icons/ic_arrow_left.svg?react';
 
 const CLOSE_DISTANCE_PX = 120;
 const CLOSE_VELOCITY_PX = 700;
@@ -12,6 +14,9 @@ type BottomSheetProps = {
   children: ReactNode;
   className?: string;
   contentClassName?: string;
+  overlayClassName?: string;
+  showCloseButton?: boolean;
+  onBack?: () => void;
 };
 
 export default function BottomSheet({
@@ -21,6 +26,9 @@ export default function BottomSheet({
   children,
   className = '',
   contentClassName = '',
+  overlayClassName = 'bg-black/0',
+  showCloseButton = false,
+  onBack,
 }: BottomSheetProps) {
   const dragControls = useDragControls();
   const portalContainer =
@@ -34,7 +42,7 @@ export default function BottomSheet({
           isDismissable
           onOpenChange={onOpenChange}
           UNSTABLE_portalContainer={portalContainer}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/0"
+          className={`fixed inset-0 z-50 flex items-end justify-center ${overlayClassName}`}
         >
           <Modal className="w-full max-w-[430px] outline-none">
             <Dialog aria-label={title} className="outline-none">
@@ -58,13 +66,43 @@ export default function BottomSheet({
                 onTouchStart={(event) => event.stopPropagation()}
               >
                 <div
-                  className="flex cursor-grab touch-none flex-col items-center px-5 pb-5 pt-3 active:cursor-grabbing"
+                  className="cursor-grab touch-none px-4 pb-4 pt-2 active:cursor-grabbing"
                   onPointerDown={(event) => dragControls.start(event)}
                 >
-                  <div className="h-1 w-12 rounded-full bg-[#D6D6D6]" aria-hidden />
-                  <h2 className="mt-6 w-full text-left text-base font-semibold leading-none text-[#222222]">{title}</h2>
+                  <div className="mx-auto h-1 w-10 rounded-full bg-[#D6D6D6]" aria-hidden />
+                  <div className="mt-3 flex h-9 items-center justify-between">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {onBack && (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onBack();
+                          }}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center"
+                          aria-label="이전 화면"
+                        >
+                          <IconArrowLeft className="h-5 w-5" aria-hidden />
+                        </button>
+                      )}
+                      <h2 className="truncate text-[17px] font-bold leading-none text-[#111111]">{title}</h2>
+                    </div>
+                    {showCloseButton && (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onOpenChange(false);
+                        }}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E8E8E8]"
+                        aria-label="닫기"
+                      >
+                        <IconClose className="h-4 w-4" aria-hidden />
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${contentClassName}`}>{children}</div>
+                <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-[#E8E8E8] ${contentClassName}`}>{children}</div>
               </motion.div>
             </Dialog>
           </Modal>

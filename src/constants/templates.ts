@@ -1,6 +1,6 @@
 export const DEFAULT_TEXT_FONT_SIZE = 18;
 export const DEFAULT_TEXT_FONT_WEIGHT = 600;
-export const DEFAULT_TEXT_FONT_FAMILY = 'classic';
+export const DEFAULT_TEXT_FONT_FAMILY = 'Pretendard';
 
 export const FALLBACK_POSITION = { x: 140, y: 140 };
 

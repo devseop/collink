@@ -3,16 +3,11 @@ import { FONT_OPTIONS } from '../../../constants/fonts';
 import { DropIndicator, GridList, GridListItem, useDragAndDrop, type DragAndDropHooks } from 'react-aria-components';
 import { toastQueue } from '../../../components/appToastQueue';
 import BottomSheet from '../../../components/BottomSheet';
-import ColorPickerPanel from './ColorPickerPanel';
 
 import type { Overlay } from '../../../types/overlay';
 import type { DroppableCollectionReorderEvent, Key, Selection } from '@react-types/shared';
 
-import IconTextBold from '../../../assets/icons/ic_bold.svg?react';
-import IconTextUnderline from '../../../assets/icons/ic_underline.svg?react';
-import IconTextStrikethrough from '../../../assets/icons/ic_strikethrough.svg?react';
 import IconClose from '../../../assets/icons/ic_close.svg?react';
-import IconFont from '../../../assets/icons/ic_font.svg?react';
 import IconCheck from '../../../assets/icons/ic_check_stroke_colored.svg?react';
 
 type OverlayEditModalProps = {
@@ -22,8 +17,6 @@ type OverlayEditModalProps = {
   imageOverlays: Array<Overlay & { type: 'image' }>;
   selectedImageId: string | null;
   editingOverlayId: string | null;
-  isTextModalFloating: boolean;
-  keyboardInset: number;
   linkInputValue: string;
   setLinkInputValue: (value: string) => void;
   linkDescriptionInputValue: string;
@@ -38,8 +31,6 @@ type OverlayEditModalProps = {
   moveDown: (overlayId: string) => void;
   canMoveImageUp: boolean;
   canMoveImageDown: boolean;
-  showTextColorPicker: boolean;
-  setShowTextColorPicker: (value: boolean | ((prev: boolean) => boolean)) => void;
   textColorValue: string;
   handleTextColorChange: (color: string) => void;
   handleTextStyleChange: (style: {
@@ -60,8 +51,6 @@ export default function OverlayEditModal({
   imageOverlays,
   selectedImageId,
   editingOverlayId,
-  isTextModalFloating,
-  keyboardInset,
   linkInputValue,
   setLinkInputValue,
   linkDescriptionInputValue,
@@ -72,18 +61,11 @@ export default function OverlayEditModal({
   onSelectImage,
   onRemoveImage,
   onReorderImages,
-  showTextColorPicker,
-  setShowTextColorPicker,
   textColorValue,
   handleTextColorChange,
   handleTextStyleChange,
 }: OverlayEditModalProps) {
   const shouldShowTextModal = Boolean(selectedTextOverlay && !editingOverlayId);
-  const textModalBottom = isTextModalFloating ? 40 : keyboardInset + 16;
-  const textModalHeight = 56;
-  const floatingPanelGap = 16;
-  const floatingPanelBottom = textModalBottom + textModalHeight + floatingPanelGap;
-
   const [isFontMenuOpen, setIsFontMenuOpen] = useState(false);
   const selectedFontLabel =
     FONT_OPTIONS.find((option) => option.family === selectedTextOverlay?.fontFamily)?.label ??
@@ -274,101 +256,108 @@ export default function OverlayEditModal({
       )}
 
       {shouldShowTextModal && selectedTextOverlay && (
-        <div
-          className="fixed left-1/2 -translate-x-1/2 z-50 w-fit max-w-[92vw] rounded-2xl bg-white shadow-lg transition-[bottom] duration-200"
-          style={{
-            bottom: `${textModalBottom}px`,
+        <BottomSheet
+          isOpen
+          onOpenChange={(isOpen) => {
+            if (!isOpen) handleClose();
           }}
-          onMouseDown={(event) => event.stopPropagation()}
-          onTouchStart={(event) => event.stopPropagation()}
+          title="텍스트"
+          showCloseButton
+          className="h-[360px]"
+          contentClassName="px-4 pb-5 pt-4"
         >
-          <div className="flex flex-col gap-3 px-4 h-14 items-center justify-center">
-
-          <div className="flex gap-2 w-fit items-center">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-5">
+            <section>
+              <p className="mb-3 text-[14px] font-bold text-[#111111]">폰트</p>
               <button
                 type="button"
-                onClick={() => {
-                  setIsFontMenuOpen(false);
-                  setShowTextColorPicker((prev) => !prev);
-                }}
-                className="h-8 w-8 rounded-md border border-black/10"
-                style={{ backgroundColor: textColorValue }}
-                aria-label="텍스트 색상"
-              />
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleTextStyleChange({ fontWeight: selectedTextOverlay.fontWeight === 700 ? 400 : 700 })
-                  }
-                  className={`h-8 w-8 rounded-md items-center justify-center flex ${
-                    selectedTextOverlay.fontWeight >= 700 ? 'bg-[#F4F4F4]' : 'bg-white'
-                  }`}
-                  aria-label="볼드"
-                >
-                  <IconTextBold className="w-6 h-6 text-[#222222]" aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleTextStyleChange({ underline: !selectedTextOverlay.underline })}
-                  className={`h-8 w-8 rounded-md items-center justify-center flex ${
-                    selectedTextOverlay.underline ? 'bg-[#F4F4F4]' : 'bg-white'
-                  }`}
-                  aria-label="언더라인"
-                >
-                  <IconTextUnderline className="w-6 h-6 text-[#222222]" aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleTextStyleChange({ strikethrough: !selectedTextOverlay.strikethrough })}
-                  className={`h-8 w-8 rounded-md items-center justify-center flex ${
-                    selectedTextOverlay.strikethrough ? 'bg-[#F4F4F4]' : 'bg-white'
-                  }`}
-                  aria-label="취소선"
-                >
-                  <IconTextStrikethrough className="w-6 h-6 text-[#222222]" aria-hidden />
-                </button>
+                onClick={() => setIsFontMenuOpen(true)}
+                className="flex h-[47px] w-full items-center justify-between rounded-xl border border-[#DADADA] px-4 text-[14px] font-medium"
+              >
+                <span>{selectedFontLabel}</span>
+                <span className="text-xl leading-none" aria-hidden>⌄</span>
+              </button>
+            </section>
+
+            <div className="flex items-center justify-between">
+              <p className="text-[14px] font-bold text-[#111111]">색상</p>
+              <label className="relative flex h-11 items-center gap-2 rounded-2xl border border-[#E2E2E2] px-3">
+                <span className="h-6 w-6 rounded-lg border border-[#D6D6D6]" style={{ backgroundColor: textColorValue }} />
+                <span className="text-[13px] font-medium uppercase">{textColorValue}</span>
+                <input
+                  type="color"
+                  value={textColorValue}
+                  onChange={(event) => handleTextColorChange(event.target.value)}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                  aria-label="텍스트 색상 선택"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <p className="text-[14px] font-bold text-[#111111]">굵기</p>
+              <div className="flex rounded-2xl border border-[#E2E2E2] p-1">
+                {[
+                  { label: '굵게', value: 700 },
+                  { label: '보통', value: 500 },
+                  { label: '얇게', value: 300 },
+                ].map((weight) => (
+                  <button
+                    key={weight.value}
+                    type="button"
+                    onClick={() => handleTextStyleChange({ fontWeight: weight.value })}
+                    className={`h-8 rounded-xl px-3 text-[13px] font-medium ${
+                      Math.abs(selectedTextOverlay.fontWeight - weight.value) < 150 ? 'bg-[#F0F1F4]' : 'bg-white'
+                    }`}
+                  >
+                    {weight.label}
+                  </button>
+                ))}
               </div>
             </div>
-            <div className="ml-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowTextColorPicker(false);
-                  setIsFontMenuOpen((prev) => !prev);
-                }}
-                className={`h-8 w-8 rounded-md items-center justify-center flex ${
-                  isFontMenuOpen ? 'bg-[#F4F4F4]' : 'bg-white'
-                }`}
-                aria-label={`폰트 선택: ${selectedFontLabel}`}
-              >
-                <IconFont className="w-6 h-6 text-[#222222]" aria-hidden />
-              </button>
+
+            <div className="flex items-center justify-between">
+              <p className="text-[14px] font-bold text-[#111111]">스타일</p>
+              <div className="flex rounded-2xl border border-[#E2E2E2] p-1">
+                {[
+                  { label: '기본', underline: false, strikethrough: false },
+                  { label: '밑줄', underline: true, strikethrough: false },
+                  { label: '취소선', underline: false, strikethrough: true },
+                ].map((style) => {
+                  const selected = selectedTextOverlay.underline === style.underline && selectedTextOverlay.strikethrough === style.strikethrough;
+                  return (
+                    <button
+                      key={style.label}
+                      type="button"
+                      onClick={() => handleTextStyleChange({ underline: style.underline, strikethrough: style.strikethrough })}
+                      className={`h-8 rounded-xl px-3 text-[13px] font-medium ${selected ? 'bg-[#F0F1F4]' : 'bg-white'}`}
+                    >
+                      {style.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
-        </div>
-      )}
-      {showTextColorPicker && selectedTextOverlay && !editingOverlayId && (
-        <div
-          className="fixed left-1/2 -translate-x-1/2 z-50 w-[min(92vw,360px)] rounded-2xl bg-white p-4 shadow-lg transition-[bottom] duration-200"
-          style={{ bottom: `${floatingPanelBottom}px` }}
-          onMouseDown={(event) => event.stopPropagation()}
-          onTouchStart={(event) => event.stopPropagation()}
-        >
-          <ColorPickerPanel value={textColorValue} onChange={handleTextColorChange} />
-        </div>
+        </BottomSheet>
       )}
       {isFontMenuOpen && selectedTextOverlay && !editingOverlayId && (
-        <div
-          className="fixed left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-[420px] py-3 transition-[bottom] duration-200"
-          style={{ bottom: `${floatingPanelBottom}px` }}
-          onMouseDown={(event) => event.stopPropagation()}
-          onTouchStart={(event) => event.stopPropagation()}
+        <BottomSheet
+          isOpen
+          onOpenChange={setIsFontMenuOpen}
+          title="폰트"
+          onBack={() => setIsFontMenuOpen(false)}
+          showCloseButton
+          overlayClassName="bg-black/45"
+          className="h-[340px]"
+          contentClassName="px-4 pb-5 pt-4"
         >
-          <div className="flex max-w-full flex-row items-center gap-2 overflow-x-auto whitespace-nowrap">
-            {FONT_OPTIONS.map((option) => {
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { label: '프리텐다드', family: 'Pretendard' },
+              ...FONT_OPTIONS,
+              { label: '나눔스퀘어 라운드', family: 'NanumSquareRound' },
+            ].map((option) => {
               const isSelected = option.family === selectedTextOverlay.fontFamily;
               return (
                 <button
@@ -379,8 +368,8 @@ export default function OverlayEditModal({
                     handleTextStyleChange({ fontFamily: option.family });
                     setIsFontMenuOpen(false);
                   }}
-                  className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors ${
-                    isSelected ? 'bg-[#222222] text-white' : 'bg-[#F4F4F4] text-[#222222]'
+                  className={`h-12 rounded-xl border px-3 text-[15px] transition-colors ${
+                    isSelected ? 'border-[#111111] bg-[#F4F4F4]' : 'border-transparent bg-[#F0F1F4]'
                   }`}
                   style={{ fontFamily: option.family }}
                 >
@@ -389,7 +378,7 @@ export default function OverlayEditModal({
               );
             })}
           </div>
-        </div>
+        </BottomSheet>
       )}
     </>
   );

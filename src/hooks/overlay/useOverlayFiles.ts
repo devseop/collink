@@ -39,32 +39,23 @@ export function useOverlayFiles({
   const overlayInputRef = useRef<HTMLInputElement>(null);
   const overlayCameraInputRef = useRef<HTMLInputElement>(null);
 
-  const handleBackgroundChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      if (!file) return;
+  const selectBackgroundFile = useCallback(
+    (file: File) => {
       readFileAsDataURL(file, setPreviewImage);
       setBackgroundColor(null);
       setIsBackgroundColored(false);
       setBackgroundFile(file);
-      event.target.value = '';
     },
     [setPreviewImage, setBackgroundColor, setIsBackgroundColored, setBackgroundFile]
   );
 
-  const handleOverlayChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+  const addOverlayFile = useCallback(
+    (file: File) => {
       if (overlayCount >= maxOverlays) return;
-      const file = event.target.files?.[0];
-      if (!file) return;
       readFileAsDataURL(file, (dataUrl) => {
-        const imageElement = new Image();
-        imageElement.onload = () => {
-          const { baseWidth, baseHeight } = computeBaseDimensions(
-            imageElement.naturalWidth,
-            imageElement.naturalHeight
-          );
+        const appendOverlay = (baseWidth: number, baseHeight: number) => {
           setOverlays((prev) => {
+            if (prev.length >= maxOverlays) return prev;
             const newOverlay: ImageOverlay = {
               id: safeRandomUUID(),
               type: 'image',
@@ -81,29 +72,37 @@ export function useOverlayFiles({
             return [...prev, newOverlay];
           });
         };
-        imageElement.onerror = () => {
-          setOverlays((prev) => {
-            const newOverlay: ImageOverlay = {
-              id: safeRandomUUID(),
-              type: 'image',
-              image: dataUrl,
-              file,
-              x: 120 + prev.length * 30,
-              y: 120 + prev.length * 30,
-              rotation: 0,
-              baseWidth: DEFAULT_IMAGE_SIZE,
-              baseHeight: DEFAULT_IMAGE_SIZE,
-              scalePercent: 100,
-            };
-            setLastAddedImageOverlayId(newOverlay.id);
-            return [...prev, newOverlay];
-          });
+        const imageElement = new Image();
+        imageElement.onload = () => {
+          const dimensions = computeBaseDimensions(imageElement.naturalWidth, imageElement.naturalHeight);
+          appendOverlay(dimensions.baseWidth, dimensions.baseHeight);
         };
+        imageElement.onerror = () => appendOverlay(DEFAULT_IMAGE_SIZE, DEFAULT_IMAGE_SIZE);
         imageElement.src = dataUrl;
       });
+    },
+    [maxOverlays, overlayCount, setLastAddedImageOverlayId, setOverlays]
+  );
+
+  const handleBackgroundChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      selectBackgroundFile(file);
       event.target.value = '';
     },
-    [overlayCount, maxOverlays, setLastAddedImageOverlayId, setOverlays]
+    [selectBackgroundFile]
+  );
+
+  const handleOverlayChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      if (overlayCount >= maxOverlays) return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      addOverlayFile(file);
+      event.target.value = '';
+    },
+    [addOverlayFile, maxOverlays, overlayCount]
   );
 
   const triggerBackgroundSelect = useCallback(() => {
@@ -129,5 +128,7 @@ export function useOverlayFiles({
     triggerBackgroundSelect,
     triggerOverlaySelect,
     triggerOverlayCameraSelect,
+    selectBackgroundFile,
+    addOverlayFile,
   };
 }
