@@ -1281,7 +1281,7 @@ function ProfileTemplateLinkSheet({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">
                       <p className="truncate text-[14px] font-bold leading-none text-[#111111]">
-                        {overlay.linkDescription || `이윤섭의 인스타그램 ${index ? index + 1 : ''}`}
+                        {overlay.linkDescription || `링크 ${index + 1}`}
                       </p>
                       <button type="button" onClick={() => onEditLink(overlay.id)} aria-label="링크 수정">
                         <IconEdit className="h-4 w-4" aria-hidden />

@@ -23,6 +23,7 @@ import { toastQueue } from '../../components/appToastQueue';
 import { TemplateMediaPreview } from '../../components/TemplateMediaPreview';
 import { usePlatforms } from '../../hooks/usePlatforms';
 import { supabase } from '../../lib/supabaseClient';
+import { getProfile } from '../../api/profileAPI';
 import { getCurrentHostname, isAuthBypassEnabled, previewUser } from '../../utils/authBypass';
 
 import type { ProfileLink, ProfileLinkType } from '../../api/profileLinksAPI';
@@ -104,6 +105,16 @@ const usersProfileRoute = createRoute({
 
     if (session.user.id !== params.userId) {
       throw redirectToOwnProfile(session.user.id);
+    }
+
+    const profile = await getProfile(session.user.id);
+
+    if (!profile?.username?.trim()) {
+      throw redirect({
+        to: '/users/$userId/setUsername',
+        params: { userId: session.user.id },
+        replace: true,
+      });
     }
   },
   validateSearch: (search: Record<string, unknown>) => ({
@@ -357,9 +368,9 @@ const usersProfileRoute = createRoute({
 
         <section className="mt-[28px] flex items-start justify-between">
           <div className="min-w-0 pt-1">
-            <p className="text-[15px] font-bold leading-none text-[#111111]">{displayName || username || '윤섭'}</p>
+            <p className="text-[15px] font-bold leading-none text-[#111111]">{displayName || username}</p>
             <div className="mt-[9px] flex items-center gap-1.5">
-              <p className="text-[12px] font-medium leading-none text-[#777777]">linkku.us/{username || 'spzycozy'}</p>
+              <p className="text-[12px] font-medium leading-none text-[#777777]">linkku.us/{username}</p>
               <IconLinkSmall className="h-3 w-3 text-[#111111]" aria-hidden />
             </div>
             <div className="mt-[14px]">{renderSnsButtons()}</div>
@@ -368,9 +379,7 @@ const usersProfileRoute = createRoute({
           {avatarUrl ? (
             <img src={avatarUrl} className="h-[72px] w-[72px] shrink-0 rounded-full object-cover" alt="Profile" />
           ) : (
-            <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-[#202020] text-[32px]" aria-hidden>
-              👨🏻‍💻
-            </div>
+            <div className="h-[72px] w-[72px] shrink-0 rounded-full bg-[#F0F0F0]" aria-hidden />
           )}
         </section>
 

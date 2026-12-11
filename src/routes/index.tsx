@@ -47,6 +47,14 @@ const indexRoute = createRoute({
       });
     }
 
+    if (setupStep === 'username') {
+      throw redirect({
+        to: '/users/$userId/setUsername',
+        params: { userId: session.user.id },
+        replace: true,
+      });
+    }
+
     throw redirect({
       to: '/users/$userId/profile',
       params: { userId: session.user.id },
